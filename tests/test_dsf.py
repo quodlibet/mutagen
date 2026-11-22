@@ -101,6 +101,53 @@ class TDSF(TestCase):
             h.write(b"\xff\xff")
         self.assertRaises(DSFError, DSF, self.filename_1)
 
+    def __set_metadata_pointer(self, filename, pointer):
+        with open(filename, "r+b") as h:
+            h.seek(20)
+            h.write(pointer.to_bytes(8, "little"))
+
+    def test_load_bogus_metadata_pointer(self):
+        # a pointer pointing outside of the file used to raise
+        # OverflowError/ValueError instead of loading without tags
+        for pointer in (10, 2 ** 63 + 1, 2 ** 64 - 1):
+            self.__set_metadata_pointer(self.filename_2, pointer)
+            self.failUnless(DSF(self.filename_2).tags is None)
+
+    def test_save_bogus_metadata_pointer(self):
+        for pointer in (10, 2 ** 63 + 1, 2 ** 64 - 1):
+            self.__set_metadata_pointer(self.filename_2, pointer)
+            dsf = DSF(self.filename_2)
+            self.failUnless(dsf.tags is None)
+            dsf.add_tags()
+            dsf.save()
+
+            dsf = DSF(self.filename_2)
+            self.failUnless(dsf.tags is not None)
+
+    def test_delete_bogus_metadata_pointer(self):
+        for pointer in (10, 2 ** 64 - 1):
+            self.__set_metadata_pointer(self.filename_1, pointer)
+            corrupted = open(self.filename_1, "rb").read()
+            delete(self.filename_1)
+            self.assertEqual(open(self.filename_1, "rb").read(), corrupted)
+            DSF(self.filename_1)
+
+    def test_save_pointer_before_data_chunk_keeps_header(self):
+        original = open(self.filename_1, "rb").read()
+        self.__set_metadata_pointer(self.filename_1, 10)
+        dsf = DSF(self.filename_1)
+        self.failUnless(dsf.tags is None)
+        dsf.add_tags()
+        dsf.save()
+
+        with open(self.filename_1, "rb") as h:
+            header = h.read(92)
+            # The DSD chunk and the fmt/data chunks must survive; only the
+            # metadata pointer and total size in the DSD chunk are updated.
+            self.assertEqual(header[:12], original[:12])
+            self.assertEqual(header[28:92], original[28:92])
+        self.failUnless(DSF(self.filename_1).tags is not None)
+
     def test_padding(self):
         DSF(self.filename_1).save()
         self.assertEqual(DSF(self.filename_1).tags._padding, 1024)
