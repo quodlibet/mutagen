@@ -54,6 +54,25 @@ class TWave(TestCase):
             os.path.join(DATA_DIR, "silence-2s-PCM-44100-16-ID3v23.wav")
         self.wav_pcm_2s_44100_16_ID3v23 = WAVE(fn_wav_pcm_2s_44100_16_id3v23)
 
+    def test_easy_tags(self):
+        path = self.tmp_fn_pcm_2s_16000_08_ID3v23
+        expected = WAVE(path)["TPE1"].text
+        self.assertEqual(mutagen.File(path, easy=True)["artist"], expected)
+
+    def test_easy_tag_lifecycle(self):
+        path = self.tmp_fn_pcm_2s_16000_08_notag
+        wav = mutagen.File(path, easy=True)
+        self.assertIsNone(wav.tags)
+        wav.add_tags()
+        wav["artist"] = ["Artist"]
+        wav.save(v2_version=3)
+        self.assertEqual(WAVE(path)["TPE1"].text, ["Artist"])
+        wav = mutagen.File(path, easy=True)
+        self.assertEqual(wav["artist"], ["Artist"])
+        wav.delete()
+        self.assertIsNone(WAVE(path).tags)
+        self.assertEqual(WAVE(path).info.length, 2.0)
+
     def test_channels(self):
         self.failUnlessEqual(self.wav_pcm_2s_16000_08_ID3v23.info.channels, 2)
         self.failUnlessEqual(self.wav_pcm_2s_44100_16_ID3v23.info.channels, 2)

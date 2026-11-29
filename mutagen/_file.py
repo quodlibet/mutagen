@@ -269,7 +269,10 @@ def File(filething, options=None, easy=False):
         from mutagen.tak import TAK
         from mutagen.dsf import DSF
         from mutagen.dsdiff import DSDIFF
-        from mutagen.wave import WAVE
+        if easy:
+            from mutagen.wave import EasyWAVE as WAVE
+        else:
+            from mutagen.wave import WAVE
         options = [MP3, TrueAudio, OggTheora, OggSpeex, OggVorbis, OggFLAC,
                    FLAC, AIFF, APEv2File, MP4, ID3FileType, WavPack,
                    Musepack, MonkeysAudio, OptimFROG, ASF, OggOpus, AAC, AC3,
