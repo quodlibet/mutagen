@@ -88,7 +88,7 @@ class WavPackInfo(StreamInfo):
             raise WavPackHeaderError("not a WavPack file")
 
         self.version = header.version
-        self.channels = bool(header.flags & 4) or 2
+        self.channels = 1 if header.flags & 4 else 2
         self.sample_rate = RATES[(header.flags >> 23) & 0xF]
         self.bits_per_sample = ((header.flags & 3) + 1) * 8
 

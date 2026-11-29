@@ -16,6 +16,11 @@ class TWavPack(TestCase):
     def test_channels(self):
         self.failUnlessEqual(self.audio.info.channels, 2)
 
+    def test_mono_channels(self):
+        audio = WavPack(os.path.join(DATA_DIR, "silence-44-m.wv"))
+        self.assertIs(type(audio.info.channels), int)
+        self.assertEqual(audio.info.channels, 1)
+
     def test_sample_rate(self):
         self.failUnlessEqual(self.audio.info.sample_rate, 44100)
 
