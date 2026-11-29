@@ -484,8 +484,7 @@ class ID3Tags(DictProxy, Tags):
         ]
 
         for key in v24_frames:
-            if key in self:
-                del self[key]
+            self.delall(key)
 
         # Recurse into chapters
         for f in self.getall("CHAP"):
