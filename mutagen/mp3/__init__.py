@@ -190,8 +190,13 @@ class MPEGFrame(object):
                     # the first frame is only included in xing.bytes but
                     # not in xing.frames, skip it.
                     audio_bytes = max(0, xing.bytes - frame_length)
-                    self.bitrate = intround((
-                        audio_bytes * 8 * self.sample_rate) / float(samples))
+                    bitrate = audio_bytes * 8 * self.sample_rate / float(samples)
+                    # CBR rates are whole kbit/s. Frame padding can make
+                    # the byte-count average differ from the nominal rate.
+                    if self.bitrate_mode == BitrateMode.CBR:
+                        self.bitrate = intround(bitrate / 1000) * 1000
+                    else:
+                        self.bitrate = intround(bitrate)
                 if lame is not None:
                     samples -= lame.encoder_delay_start
                     samples -= lame.encoder_padding_end
