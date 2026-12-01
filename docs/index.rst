@@ -40,6 +40,12 @@ or
 
     sudo apt-get install python3-mutagen
 
+or
+
+::
+
+    sudo zypper install python3-mutagen
+
 
 Where do I get it?
 ------------------

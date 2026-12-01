@@ -5,6 +5,7 @@ Local fuzzing via `python-afl <https://github.com/jwilk/python-afl>`__ and
 `afl++ <https://aflplus.plus/>`__:
 
 * Install afl, for example ``sudo apt install afl++`` on Debian/Ubuntu
+  or ``sudo zypper install afl`` on openSUSE
 * ``uv sync --group fuzzing``
 * Add some example files into ``_examples``
 * ``uv run ./run.sh`` will start multiple afl-fuzz instances
