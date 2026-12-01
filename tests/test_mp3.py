@@ -1,5 +1,6 @@
 
 import os
+import struct
 from io import BytesIO
 
 from tests import TestCase, DATA_DIR, get_temp_copy
@@ -242,6 +243,17 @@ class TMPEGInfo(TestCase):
     def test_empty(self):
         fileobj = BytesIO(b"")
         self.failUnlessRaises(MP3Error, MPEGInfo, fileobj)
+
+    def test_info_cbr_bitrate(self):
+        # The Info frame may itself use a higher bitrate than the audio.
+        for bitrate_index, frames, size, bitrate in [
+                (14, 257, 269582, 320000), (5, 40, 4388, 32000)]:
+            with self.subTest(bitrate=bitrate):
+                header = bytes([0xff, 0xfb, bitrate_index << 4, 0])
+                counts = struct.pack(">III", 3, frames, size)
+                info = MPEGInfo(BytesIO(header + bytes(32) + b"Info" + counts))
+                self.assertEqual(info.bitrate_mode, BitrateMode.CBR)
+                self.assertEqual(info.bitrate, bitrate)
 
     def test_xing_unknown_framecount(self):
         frame = (
