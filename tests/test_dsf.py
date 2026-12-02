@@ -43,6 +43,23 @@ class TDSF(TestCase):
         self.failUnlessRaises(
             DSFError, DSF, os.path.join(DATA_DIR, 'empty.ofr'))
 
+    def test_zero_sampling_frequency(self):
+        # A sampling frequency of 0 must raise instead of leaving an info
+        # object that raises ZeroDivisionError on length/pprint access.
+        with open(self.no_tags, "rb") as h:
+            data = bytearray(h.read())
+        # DSD chunk is 28 bytes; sampling_frequency is at offset 28 of the
+        # following fmt chunk.
+        sf_off = 28 + 28
+        data[sf_off:sf_off + 4] = b"\x00\x00\x00\x00"
+        path = get_temp_copy(self.no_tags)
+        try:
+            with open(path, "wb") as h:
+                h.write(data)
+            self.failUnlessRaises(DSFError, DSF, path)
+        finally:
+            os.remove(path)
+
     def test_pprint(self):
         self.failUnless(self.dsf_tmp_id3.pprint())
 
