@@ -854,6 +854,8 @@ class FLAC(mutagen.FileType):
         if self.seektable and self.seektable not in self.metadata_blocks:
             if not isinstance(self.seektable, SeekTable):
                 raise ValueError("Invalid seektable object type!")
+            self.metadata_blocks = [
+                b for b in self.metadata_blocks if b.code != SeekTable.code]
             self.metadata_blocks.append(self.seektable)
 
         self._save(filething, self.metadata_blocks, deleteid3, padding)
