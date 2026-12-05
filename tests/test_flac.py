@@ -6,7 +6,7 @@ import pytest
 
 from mutagen import MutagenError
 from mutagen.id3 import ID3, TIT2, ID3NoHeaderError
-from mutagen.flac import to_int_be, Padding, VCFLACDict, MetadataBlock, error
+from mutagen.flac import to_int_be, Padding, VCFLACDict, MetadataBlock, error, SeekPoint
 from mutagen.flac import StreamInfo, SeekTable, CueSheet, FLAC, delete, Picture
 from mutagen._vorbis import VComment
 
@@ -504,6 +504,14 @@ class TFLAC(TestCase):
 
     def test_seektable(self):
         self.failUnless(self.flac.seektable)
+
+    def test_replace_seektable(self):
+        seektable = SeekTable(b"")
+        seektable.seekpoints = [SeekPoint(2 ** 64 - 1, 0, 0)] * 2
+        self.flac.seektable = seektable
+        self.flac.save()
+        flac = FLAC(self.NEW)
+        self.assertEqual(flac.seektable, seektable)
 
     def test_cuesheet(self):
         self.failUnless(self.flac.cuesheet)
