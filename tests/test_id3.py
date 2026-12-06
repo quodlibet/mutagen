@@ -442,9 +442,15 @@ class TID3Header(TestCase):
 
     def test_header_2_4_extended(self):
         fileobj = BytesIO(
-            b'ID3\x04\x00\x40\x00\x00\x00\x00\x00\x00\x00\x05\x5a')
+            b'ID3\x04\x00\x40\x00\x00\x00\x05\x00\x00\x00\x05\x5a')
         header = ID3Header(fileobj)
         self.assertEquals(header._extdata, b'\x5a')
+
+    def test_header_2_4_extended_larger_than_tag(self):
+        # 5 byte extended header in a tag declared as 4 bytes
+        fileobj = BytesIO(
+            b'ID3\x04\x00\x40\x00\x00\x00\x04\x00\x00\x00\x05\x5a')
+        self.assertRaises(ID3Error, ID3Header, fileobj)
 
     def test_header_2_4_extended_unsynch_size(self):
         fileobj = BytesIO(
@@ -463,10 +469,27 @@ class TID3Header(TestCase):
 
     def test_header_2_3_extended(self):
         fileobj = BytesIO(
-            b'ID3\x03\x00\x40\x00\x00\x00\x00\x00\x00\x00\x06'
+            b'ID3\x03\x00\x40\x00\x00\x00\x0a\x00\x00\x00\x06'
             b'\x00\x00\x56\x78\x9a\xbc')
         header = ID3Header(fileobj)
         self.assertEquals(header._extdata, b'\x00\x00\x56\x78\x9a\xbc')
+
+    def test_header_2_3_extended_larger_than_tag(self):
+        # 10 byte extended header in a tag declared as 9 bytes
+        fileobj = BytesIO(
+            b'ID3\x03\x00\x40\x00\x00\x00\x09\x00\x00\x00\x06'
+            b'\x00\x00\x56\x78\x9a\xbc')
+        self.assertRaises(ID3Error, ID3Header, fileobj)
+
+    def test_extended_header_larger_than_tag(self):
+        # the extended header runs past the end of the tag into the
+        # following data; this used to raise ValueError from read_full()
+        data = (b'ID3\x03\x00\x40\x00\x00\x00\x10\x00\x00\x00\x20'
+                + b'\x00' * 100)
+        self.assertRaises(ID3Error, ID3, BytesIO(data))
+        data = (b'ID3\x04\x00\x40\x00\x00\x00\x10\x00\x00\x00\x24'
+                + b'\x00' * 100)
+        self.assertRaises(ID3Error, ID3, BytesIO(data))
 
     def test_negative_header_size(self):
         fileobj = BytesIO(
