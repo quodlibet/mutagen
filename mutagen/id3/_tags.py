@@ -111,6 +111,12 @@ class ID3Header(object):
             if extsize < 0:
                 raise error("invalid extended header size")
 
+            # The extended header is included in the tag size, so it has
+            # to fit into it, otherwise the frame data size ends up
+            # negative in ID3.load()
+            if self.f_extended and extsize + 4 > self.size - 10:
+                raise error("extended header size larger than tag size")
+
             self._extdata = read_full(fileobj, extsize)
 
 
