@@ -389,6 +389,18 @@ class TLAMEHeader(TestCase):
             self.assertEqual(xing.lame_header.track_gain_adjustment, 6.0)
             assert xing.get_encoder_settings() == u"-V 2"
 
+    def test_album_gain_sign(self):
+        with open(os.path.join(DATA_DIR, "lame.mp3"), "rb") as h:
+            data = bytearray(h.read())
+        # album gain field: name code 2 (album), originator 3, sign bit set,
+        # value 35 -> -3.5 dB
+        data[173:175] = b"\x4e\x23"
+        fileobj = BytesIO(bytes(data))
+        fileobj.seek(36, 0)
+        xing = XingHeader(fileobj)
+        self.assertEqual(xing.lame_header.album_gain_adjustment, -3.5)
+        self.assertEqual(xing.lame_header.album_gain_origin, 3)
+
     def test_settings(self):
         with open(os.path.join(DATA_DIR, "lame.mp3"), "rb") as h:
             h.seek(36, 0)
