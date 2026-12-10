@@ -7,7 +7,7 @@ from io import BytesIO
 from tests import TestCase, DATA_DIR, get_temp_copy
 from mutagen.ogg import OggPage, error as OggError
 from mutagen._util import cdata
-from mutagen import _util
+from mutagen import _util, MutagenError
 
 
 class TOggPage(TestCase):
@@ -612,6 +612,28 @@ class TOggFileTypeMixin(object):
         self.audio.save()
         audio = self.Kind(self.filename)
         self.failUnlessEqual(audio["vendor"], ["a vendor"])
+
+    def test_bad_sequence_number_in_tags(self):
+        # a comment header spanning several pages where one page is out
+        # of sequence should raise a mutagen error, not a ValueError
+        self.audio["foo"] = ["x" * 100000]
+        self.audio.save()
+        with open(self.filename, "rb") as fileobj:
+            pages = []
+            try:
+                while True:
+                    pages.append(OggPage(fileobj))
+            except EOFError:
+                pass
+        for page in pages:
+            if page.continued:
+                page.sequence += 100
+                break
+        else:
+            self.fail("no continued page")
+        with open(self.filename, "wb") as fileobj:
+            fileobj.write(b"".join(page.write() for page in pages))
+        self.assertRaises(MutagenError, self.Kind, self.filename)
 
     def test_set_two_tags(self):
         self.audio["foo"] = ["a"]

@@ -539,7 +539,9 @@ class OggFileType(FileType):
             self.info = self._Info(fileobj)
             self.tags = self._Tags(fileobj, self.info)
             self.info._post_tags(fileobj)
-        except (error, IOError) as e:
+        except (error, IOError, ValueError) as e:
+            # ValueError: OggPage.to_packets() rejects pages that are out of
+            # sequence
             reraise(self._Error, e, sys.exc_info()[2])
         except EOFError:
             raise self._Error("no appropriate stream found")
