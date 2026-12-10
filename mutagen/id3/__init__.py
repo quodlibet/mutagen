@@ -78,7 +78,7 @@ from ._frames import AENC as AENC, APIC as APIC, ASPI as ASPI, BUF as BUF, \
 from ._util import ID3EncryptionUnsupportedError as ID3EncryptionUnsupportedError, \
     ID3JunkFrameError as ID3JunkFrameError, ID3BadUnsynchData as ID3BadUnsynchData, \
     ID3BadCompressedData as ID3BadCompressedData, ID3TagError as ID3TagError, \
-    ID3Warning as ID3Warning, BitPaddedInt as _BitPaddedIntForPicard
+    ID3Warning as ID3Warning
 
 # support open(filename) as interface
 Open = ID3
@@ -89,7 +89,6 @@ class _DummySpecForPicard(object):
     write = None
 
 EncodedTextSpec = MultiSpec = _DummySpecForPicard
-BitPaddedInt = _BitPaddedIntForPicard
 
 
 __all__ = ['ID3', 'ID3FileType', 'Frames', 'Open', 'delete']
