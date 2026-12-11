@@ -1,5 +1,6 @@
 
 import os
+import struct
 import warnings
 from io import BytesIO
 
@@ -446,6 +447,32 @@ class TASFObjects(TestCase):
             b"\x00\x00\x00\x00\x07\x00\x00\x00\x01\x02")
         self.assertRaises(
             ASFHeaderError, HeaderObject.parse_full, asf, fileobj)
+
+    def test_invalid_utf16_string(self):
+        # lone surrogate, not decodable as utf-16-le
+        bad = b"\x00\xd8"
+
+        def header(guid, payload):
+            data = guid + struct.pack("<Q", 24 + len(payload)) + payload
+            return (HeaderObject.GUID +
+                    struct.pack("<QL", 30 + len(data), 1) + b"\x01\x02" + data)
+
+        objects = [
+            # content description: title
+            (ContentDescriptionObject.GUID,
+             struct.pack("<HHHHH", len(bad), 0, 0, 0, 0) + bad),
+            # the attribute name of the remaining ones
+            (ExtendedContentDescriptionObject.GUID,
+             struct.pack("<HH", 1, len(bad)) + bad + struct.pack("<HH", 0, 0)),
+            (MetadataObject.GUID,
+             struct.pack("<HHHHHI", 1, 0, 0, len(bad), 0, 0) + bad),
+            (MetadataLibraryObject.GUID,
+             struct.pack("<HHHHHI", 1, 0, 0, len(bad), 0, 0) + bad),
+        ]
+
+        for guid, payload in objects:
+            self.assertRaises(
+                ASFHeaderError, ASF, BytesIO(header(guid, payload)))
 
 
 class TASFAttrDest(TestCase):
