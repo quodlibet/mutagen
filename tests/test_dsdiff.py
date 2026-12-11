@@ -1,5 +1,7 @@
 
 import os
+import struct
+from io import BytesIO
 
 from mutagen.dsdiff import DSDIFF
 from mutagen._iff import error
@@ -46,6 +48,16 @@ class TDSDIFF(TestCase):
     def test_notdsf(self):
         self.failUnlessRaises(error, DSDIFF, os.path.join(
             DATA_DIR, '2822400-1ch-0s-silence.dsf'))
+
+    def test_invalid_compression_id(self):
+        def chunk(id_, data):
+            return id_ + struct.pack('>Q', len(data)) + data
+
+        # non ascii compression type in the CMPR chunk
+        cmpr = chunk(b'CMPR', b'\xff\xffDS')
+        prop = chunk(b'PROP', b'SND ' + cmpr)
+        self.failUnlessRaises(
+            error, DSDIFF, BytesIO(chunk(b'FRM8', b'DSD ' + prop)))
 
     def test_pprint(self):
         self.failUnless(self.dff_1.pprint())

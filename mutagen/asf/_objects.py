@@ -16,6 +16,18 @@ from ._util import guid2bytes, bytes2guid, CODECS, ASFError, ASFHeaderError
 from ._attrs import ASFBaseAttribute, ASFUnicodeAttribute
 
 
+def _decode_string(data):
+    """Decodes a NUL terminated UTF-16-LE string from a header object.
+
+    Raises ASFHeaderError in case the data is not valid UTF-16-LE.
+    """
+
+    try:
+        return data.decode("utf-16-le").strip(u"\x00")
+    except UnicodeDecodeError as e:
+        raise ASFHeaderError("invalid string: %s" % e)
+
+
 class BaseObject(object):
     """Base ASF object."""
 
@@ -198,7 +210,7 @@ class ContentDescriptionObject(BaseObject):
         for length in lengths:
             end = pos + length
             if length > 0:
-                texts.append(data[pos:end].decode("utf-16-le").strip(u"\x00"))
+                texts.append(_decode_string(data[pos:end]))
             else:
                 texts.append(None)
             pos = end
@@ -235,7 +247,7 @@ class ExtendedContentDescriptionObject(BaseObject):
             name_length, = struct.unpack("<H", data[pos:pos + 2])
             pos += 2
             name = data[pos:pos + name_length]
-            name = name.decode("utf-16-le").strip("\x00")
+            name = _decode_string(name)
             pos += name_length
             value_type, value_length = struct.unpack("<HH", data[pos:pos + 4])
             pos += 4
@@ -419,7 +431,7 @@ class MetadataObject(BaseObject):
              value_length) = struct.unpack("<HHHHI", data[pos:pos + 12])
             pos += 12
             name = data[pos:pos + name_length]
-            name = name.decode("utf-16-le").strip("\x00")
+            name = _decode_string(name)
             pos += name_length
             value = data[pos:pos + value_length]
             pos += value_length
@@ -451,7 +463,7 @@ class MetadataLibraryObject(BaseObject):
              value_length) = struct.unpack("<HHHHI", data[pos:pos + 12])
             pos += 12
             name = data[pos:pos + name_length]
-            name = name.decode("utf-16-le").strip("\x00")
+            name = _decode_string(name)
             pos += name_length
             value = data[pos:pos + value_length]
             pos += value_length
