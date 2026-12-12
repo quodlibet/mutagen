@@ -9,6 +9,7 @@
 
 import os
 import sys
+from contextlib import ExitStack
 
 import mutagen.ogg
 
@@ -45,10 +46,9 @@ def main(argv):
         with _sig.block():
             fileobjs = {}
             format["base"] = os.path.splitext(os.path.basename(filename))[0]
-            with open(filename, "rb") as fileobj:
+            with open(filename, "rb") as fileobj, ExitStack() as outputs:
                 if options.m3u:
-                    m3u = open(format["base"] + ".m3u", "w")
-                    fileobjs["m3u"] = m3u
+                    m3u = outputs.enter_context(open(format["base"] + ".m3u", "w"))
                 else:
                     m3u = None
                 while True:
@@ -60,13 +60,11 @@ def main(argv):
                         format["stream"] = page.serial
                         if page.serial not in fileobjs:
                             new_filename = options.pattern % format
-                            new_fileobj = open(new_filename, "wb")
-                            fileobjs[page.serial] = new_fileobj
+                            fileobjs[page.serial] = outputs.enter_context(
+                                open(new_filename, "wb"))
                             if m3u:
                                 m3u.write(new_filename + "\r\n")
                         fileobjs[page.serial].write(page.write())
-                for f in fileobjs.values():
-                    f.close()
 
 
 def entry_point():
