@@ -1,5 +1,5 @@
 
-from mutagen._tools._util import split_escape
+from mutagen._tools._util import SignalHandler, split_escape
 
 from tests import TestCase
 
@@ -45,3 +45,31 @@ class Tsplit_escape(TestCase):
         parts = split_escape(u":", u":")
         self.assertEqual(parts, [u"", u""])
         self.assertTrue(all(isinstance(p, str) for p in parts))
+
+
+class TSignalHandler(TestCase):
+
+    def test_exception_restores_signal_handling(self):
+        handler = SignalHandler()
+        with self.assertRaises(OSError):
+            with handler.block():
+                raise OSError("write failed")
+        with self.assertRaises(SystemExit):
+            handler._handler(None, None)
+
+    def test_nested_blocks_defer_until_outer_exit(self):
+        handler = SignalHandler()
+        finished = False
+        with self.assertRaises(SystemExit):
+            with handler.block():
+                with handler.block():
+                    handler._handler(None, None)
+                finished = True
+        self.assertTrue(finished)
+
+    def test_pending_signal_preserves_exception(self):
+        handler = SignalHandler()
+        with self.assertRaises(OSError):
+            with handler.block():
+                handler._handler(None, None)
+                raise OSError("write failed")

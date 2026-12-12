@@ -75,14 +75,18 @@ class SignalHandler(object):
     @contextlib.contextmanager
     def block(self):
         """While this context manager is active any signals for aborting
-        the process will be queued and exit the program once the context
-        is left.
+        the process will be queued until the outermost block exits
+        normally. An exception from the block takes precedence.
         """
 
+        was_blocked = self._nosig
         self._nosig = True
-        yield
-        self._nosig = False
-        if self._interrupted:
+        try:
+            yield
+        finally:
+            self._nosig = was_blocked
+
+        if not was_blocked and self._interrupted:
             raise SystemExit("Aborted...")
 
 
