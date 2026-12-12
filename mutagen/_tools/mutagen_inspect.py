@@ -19,9 +19,12 @@ def main(argv):
     from mutagen import File
 
     parser = OptionParser(usage="usage: %prog [options] FILE [FILE...]")
-    parser.add_option("--no-flac", help="Compatibility; does nothing.")
-    parser.add_option("--no-mp3", help="Compatibility; does nothing.")
-    parser.add_option("--no-apev2", help="Compatibility; does nothing.")
+    parser.add_option("--no-flac", action="store_true",
+                      help="Compatibility; does nothing.")
+    parser.add_option("--no-mp3", action="store_true",
+                      help="Compatibility; does nothing.")
+    parser.add_option("--no-apev2", action="store_true",
+                      help="Compatibility; does nothing.")
 
     (options, args) = parser.parse_args(argv[1:])
     if not args:
