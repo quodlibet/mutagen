@@ -1,5 +1,6 @@
 
 import os
+from io import BytesIO
 
 from tests import TestCase, DATA_DIR, get_temp_copy, get_temp_empty
 
@@ -176,6 +177,11 @@ class TAPEv2(TestCase):
 
     def tearDown(self):
         os.unlink(self.filename)
+
+    def test_footer_size_larger_than_file(self):
+        data = b"APETAGEXgenerator didn't yield"
+        with self.assertRaises(MutagenError):
+            APEv2(BytesIO(data))
 
     def test_invalid_key(self):
         self.failUnlessRaises(

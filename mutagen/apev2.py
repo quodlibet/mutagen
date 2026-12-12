@@ -199,6 +199,8 @@ class _APEv2Data(object):
                 self.header = self.data - 32
             else:
                 self.header = self.data
+            if self.header < 0:
+                raise error("tag size larger than the file")
         else:
             raise APENoHeaderError("No APE tag found")
 
