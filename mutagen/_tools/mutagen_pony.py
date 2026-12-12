@@ -59,9 +59,8 @@ class Report(object):
 
         if self.exceptions:
             strings.append("\nExceptions:")
-            items = list(self.exceptions.items())
-            items.sort()
-            for Ex, i in items:
+            for Ex in sorted(self.exceptions, key=lambda cls: cls.__name__):
+                i = self.exceptions[Ex]
                 strings.append("  %-20s\t%d" % (Ex.__name__, i))
 
         if self.errors:
