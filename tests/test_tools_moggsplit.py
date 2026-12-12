@@ -1,5 +1,10 @@
 
 import os
+from io import BytesIO, StringIO
+from unittest.mock import patch
+
+from mutagen._tools import moggsplit
+from mutagen._tools._util import SignalHandler
 
 from tests.test_tools import _TTools
 from tests import DATA_DIR, get_temp_copy
@@ -24,6 +29,17 @@ class TMOggSPlit(_TTools):
     def tearDown(self):
         super(TMOggSPlit, self).tearDown()
         os.unlink(self.filename)
+
+    def test_output_open_error(self):
+        playlist = StringIO()
+        stream = BytesIO()
+        with open(self.filename, "rb") as source:
+            files = [source, playlist, stream, OSError("second stream")]
+            with patch.object(moggsplit, "_sig", SignalHandler()), \
+                    patch.object(moggsplit, "open", side_effect=files):
+                with self.assertRaisesRegex(OSError, "second stream"):
+                    self.call("--m3u", self.filename)
+        self.assertEqual((playlist.closed, stream.closed), (True, True))
 
     def test_basic(self):
         d = os.path.dirname(self.filename)
