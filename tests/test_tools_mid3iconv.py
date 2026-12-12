@@ -1,5 +1,6 @@
 
 import os
+from pathlib import Path
 
 from mutagen.id3 import ID3
 
@@ -86,3 +87,23 @@ class TMid3Iconv(_TTools):
             data = h.read()
             self.failUnlessEqual(len(data), 128)
             self.failIf(ParseID3v1(data))
+
+    def test_unknown_encoding_preserves_file(self):
+        from mutagen.id3 import TALB
+
+        tags = ID3(self.filename)
+        tags.add(TALB(text=["Album"], encoding=0))
+        tags.save(v1=2)
+        path = Path(self.filename)
+        original = path.read_bytes()
+        self.assertEqual(original[-128:-125], b"TAG")
+
+        for codec in ("unknown-test-codec", ""):
+            with self.subTest(codec=codec):
+                path.write_bytes(original)
+                result, out, err = self.call2(
+                    "-e", codec, "--remove-v1", self.filename)
+                self.assertEqual(path.read_bytes(), original)
+                self.assertEqual(result, 2)
+                self.assertEqual(out, "")
+                self.assertIn("unknown encoding", err)

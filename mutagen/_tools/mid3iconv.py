@@ -9,6 +9,7 @@
 ID3iconv is a Java based ID3 encoding converter, here's the Python version.
 """
 
+import codecs
 import sys
 import locale
 
@@ -158,6 +159,11 @@ def main(argv):
     (options, args) = parser.parse_args(argv[1:])
 
     if args:
+        if options.encoding is not None:
+            try:
+                codecs.lookup(options.encoding)
+            except LookupError:
+                parser.error("unknown encoding: %r" % options.encoding)
         update(options, args)
     else:
         parser.print_help()
