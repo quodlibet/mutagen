@@ -1,7 +1,9 @@
 
 import os
+from pathlib import Path
+from unittest.mock import patch
 
-from mutagen.id3 import ID3
+from mutagen.id3 import ID3, MakeID3v1, ParseID3v1, TIT2
 
 from tests.test_tools import _TTools
 from tests import DATA_DIR, get_temp_copy
@@ -78,7 +80,6 @@ class TMid3Iconv(_TTools):
             self.failUnlessEqual(new_frame.text[0], AMBIGUOUS.decode(codec))
 
     def test_remove_v1(self):
-        from mutagen.id3 import ParseID3v1
         res, out = self.call("--remove-v1", self.filename)
 
         with open(self.filename, "rb") as h:
@@ -86,3 +87,57 @@ class TMid3Iconv(_TTools):
             data = h.read()
             self.failUnlessEqual(len(data), 128)
             self.failIf(ParseID3v1(data))
+
+    def _write_distinct_tag_versions(self):
+        modern = ID3()
+        modern.add(TIT2(encoding=3, text=["Modern title"]))
+        modern.save(self.filename, v1=0)
+        legacy = ID3()
+        legacy.add(TIT2(encoding=0, text=["Legacy title"]))
+        with open(self.filename, "ab") as handle:
+            handle.write(MakeID3v1(legacy))
+
+    def test_force_v1_dry_run_matches_write(self):
+        self._write_distinct_tag_versions()
+        path = Path(self.filename)
+        before = path.read_bytes()
+        audio = before[ID3(self.filename, load_v1=False).size:-128]
+        options = ("--force-v1", "--debug", "--encoding", "latin-1")
+        preview_status, preview = self.call(*options, "--dry-run", self.filename)
+        self.assertEqual(path.read_bytes(), before)
+
+        status, output = self.call(*options, self.filename)
+        self.assertEqual((preview_status, status), (0, 0))
+        self.assertIn("TIT2=Legacy title", output)
+        self.assertEqual(preview, output)
+        tags = ID3(self.filename, load_v1=False)
+        self.assertEqual(tags["TIT2"].text, ["Legacy title"])
+        self.assertEqual(path.read_bytes()[-128:-125], b"TAG")
+        self.assertEqual(path.read_bytes()[tags.size:-128], audio)
+
+    def test_force_v1_with_remove_v1(self):
+        self._write_distinct_tag_versions()
+
+        status, _ = self.call("--force-v1", "--remove-v1", self.filename)
+        self.assertEqual(status, 0)
+        tags = ID3(self.filename, load_v1=False)
+        self.assertEqual(tags["TIT2"].text, ["Legacy title"])
+        self.assertIsNone(ParseID3v1(Path(self.filename).read_bytes()[-128:]))
+
+    def test_force_v1_save_failure_preserves_tags(self):
+        self._write_distinct_tag_versions()
+        path = Path(self.filename)
+        before = path.read_bytes()
+        with patch.object(ID3, "save", side_effect=OSError("save failed")):
+            with self.assertRaisesRegex(OSError, "save failed"):
+                self.call("--force-v1", self.filename)
+        self.assertEqual(path.read_bytes(), before)
+
+    def test_force_v1_without_v1_uses_v2(self):
+        modern = ID3()
+        modern.add(TIT2(encoding=3, text=["Modern title"]))
+        modern.save(self.filename, v1=0)
+
+        status, output = self.call("--force-v1", "--debug", self.filename)
+        self.assertEqual(status, 0)
+        self.assertIn("TIT2=Modern title", output)

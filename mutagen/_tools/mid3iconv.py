@@ -14,6 +14,7 @@ import locale
 
 import mutagen
 import mutagen.id3
+from mutagen.id3._id3v1 import find_id3v1
 
 from ._util import SignalHandler, OptionParser
 
@@ -59,6 +60,18 @@ class ID3OptionParser(OptionParser):
         return text + "\nFiles are updated in-place, so use --dry-run first.\n"
 
 
+def _load_tags(filename, force_v1):
+    if force_v1:
+        with open(filename, "rb") as fileobj:
+            frames, _ = find_id3v1(fileobj)
+        if frames is not None:
+            tags = mutagen.id3.ID3()
+            for frame in frames.values():
+                tags.add(frame)
+            return tags
+    return mutagen.id3.ID3(filename)
+
+
 def update(options, filenames):
     encoding = options.encoding or getpreferredencoding()
     verbose = options.verbose
@@ -74,11 +87,8 @@ def update(options, filenames):
             if verbose != "quiet":
                 print(u"Updating", filename)
 
-            if has_id3v1(filename) and not noupdate and force_v1:
-                mutagen.id3.delete(filename, False, True)
-
             try:
-                id3 = mutagen.id3.ID3(filename)
+                id3 = _load_tags(filename, force_v1)
             except mutagen.id3.ID3NoHeaderError:
                 if verbose != "quiet":
                     print(u"No ID3 header found; skipping...")
@@ -115,15 +125,6 @@ def update(options, filenames):
                     id3.save(filename, v1=False)
                 else:
                     id3.save(filename)
-
-
-def has_id3v1(filename):
-    try:
-        with open(filename, 'rb') as f:
-            f.seek(-128, 2)
-            return f.read(3) == b"TAG"
-    except IOError:
-        return False
 
 
 def main(argv):
