@@ -79,6 +79,16 @@ class TMusepack(TestCase):
             MusepackInfo,
             BytesIO(b"MPCK" + b"\x00" * 100))
 
+    def test_sv8_too_small_packet_size(self):
+        # https://github.com/quodlibet/mutagen/issues/787
+        # The size is smaller than the packet header, seeking by the
+        # remaining size would end up at the same packet again.
+        for size in (b"\x00", b"\x02", b"\x80\x00"):
+            self.assertRaises(
+                MusepackHeaderError,
+                MusepackInfo,
+                BytesIO(b"MPCK" + b"ST" + size + b"\x00" * 100))
+
     def test_pprint(self):
         self.sv8.pprint()
         self.sv7.pprint()
