@@ -80,15 +80,16 @@ def delete_tags(filenames, v1, v2):
             mutagen.id3.delete(filename, v1, v2)
 
 
-def delete_frames(deletes, filenames):
-
+def _frame_ids_to_delete(deletes):
     try:
         deletes = frame_from_fsnative(deletes)
     except ValueError as err:
         print(str(err), file=sys.stderr)
+    return deletes.split(",")
 
-    frames = deletes.split(",")
 
+def delete_frames(deletes, filenames):
+    frames = _frame_ids_to_delete(deletes)
     for filename in filenames:
         with _sig.block():
             if verbose:
@@ -150,7 +151,7 @@ def get_frame_encoding(frame_id, value):
         return Encoding.UTF8
 
 
-def write_files(edits, filenames, escape):
+def write_files(edits, filenames, escape, deletes=""):
     # unescape escape sequences and decode values
     encoded_edits = []
     for frame, value in edits:
@@ -195,9 +196,13 @@ def write_files(edits, filenames, escape):
     else:
         string_split = lambda s, *args, **kwargs: s.split(*args, **kwargs)
 
+    frames_to_delete = _frame_ids_to_delete(deletes) if deletes else ()
     for filename in filenames:
         with _sig.block():
             if verbose:
+                if deletes:
+                    print("deleting %s from" % deletes, filename,
+                          file=sys.stderr)
                 print(u"Writing", filename, file=sys.stderr)
             try:
                 id3 = mutagen.id3.ID3(filename)
@@ -208,7 +213,11 @@ def write_files(edits, filenames, escape):
                 id3 = mutagen.id3.ID3()
             except Exception as err:
                 print(str(err), file=sys.stderr)
+                if deletes:
+                    raise SystemExit(1)
                 continue
+            for frame in frames_to_delete:
+                id3.delall(frame)
             for (frame, vlist) in edits.items():
                 if frame == "POPM":
                     for value in vlist:
@@ -459,11 +468,10 @@ def main(argv):
     verbose = options.verbose
 
     if args:
-        if parser.edits or options.deletes:
-            if options.deletes:
-                delete_frames(options.deletes, args)
-            if parser.edits:
-                write_files(parser.edits, args, options.escape)
+        if parser.edits:
+            write_files(parser.edits, args, options.escape, options.deletes)
+        elif options.deletes:
+            delete_frames(options.deletes, args)
         elif options.action in [None, 'list']:
             list_tags(args)
         elif options.action == "list-raw":

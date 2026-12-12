@@ -1,5 +1,6 @@
 
 import os
+from pathlib import Path
 from tempfile import mkstemp
 import shutil
 import locale
@@ -32,6 +33,33 @@ class TMid3v2(_TTools):
         f.delete()
         res, out, err = self.call2("-l", self.filename)
         self.assertTrue("No ID3 header found" in out)
+
+    def test_invalid_combined_edits_preserve_existing_frames(self):
+        path = Path(self.filename)
+        self.assertIn("TALB", ID3(path))
+        original = path.read_bytes()
+
+        for args, message in (
+            (("--TALB", r"\xaz", "-e"), "TALB"),
+            (("--UFID", "owner-without-data"), "Invalid value"),
+        ):
+            with self.subTest(args=args):
+                path.write_bytes(original)
+                res, _, err = self.call2(
+                    "--delete-frames", "TALB", *args, self.filename)
+                self.assertEqual(res, 1)
+                self.assertIn(message, err)
+                self.assertEqual(path.read_bytes(), original)
+
+    def test_valid_combined_edits(self):
+        self.assertIn("TALB", ID3(self.filename))
+        res, _, err = self.call2(
+            "--delete-frames", "TALB", "--TIT2", "New title", self.filename)
+        self.assertEqual(res, 0)
+        self.assertEqual(err, "")
+        tags = ID3(self.filename)
+        self.assertNotIn("TALB", tags)
+        self.assertEqual(tags["TIT2"].text, ["New title"])
 
     def test_list_genres(self):
         for arg in ["-L", "--list-genres"]:
