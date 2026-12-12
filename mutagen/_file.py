@@ -47,6 +47,10 @@ class FileType(DictMixin):
         else:
             self.load(*args, **kwargs)
 
+    def __bool__(self):
+        # A loaded file object is truthy regardless of its tag count.
+        return True
+
     @loadfile()
     def load(self, filething, *args, **kwargs):
         raise NotImplementedError
