@@ -127,10 +127,17 @@ class IffChunk(object):
                self.data_offset, self.data_size))
 
     def read(self) -> bytes:
-        """Read the chunks data"""
+        """Read the chunks data
+
+        Raises InvalidChunk in case the size can't be read
+        """
 
         self._fileobj.seek(self.data_offset)
-        return self._fileobj.read(self.data_size)
+        try:
+            return self._fileobj.read(self.data_size)
+        except (OverflowError, MemoryError):
+            # read doesn't take 64bit values
+            raise InvalidChunk("Invalid chunk size %d" % self.data_size)
 
     def write(self, data: bytes) -> None:
         """Write the chunk data"""

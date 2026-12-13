@@ -9,6 +9,12 @@ from mutagen._iff import error
 from tests import TestCase, DATA_DIR, get_temp_copy
 
 
+def _chunk(id_, data, size=None):
+    if size is None:
+        size = len(data)
+    return id_ + struct.pack('>Q', size) + data
+
+
 class TDSDIFF(TestCase):
     silence_1 = os.path.join(DATA_DIR, '2822400-1ch-0s-silence.dff')
     silence_2 = os.path.join(DATA_DIR, '5644800-2ch-s01-silence.dff')
@@ -50,14 +56,18 @@ class TDSDIFF(TestCase):
             DATA_DIR, '2822400-1ch-0s-silence.dsf'))
 
     def test_invalid_compression_id(self):
-        def chunk(id_, data):
-            return id_ + struct.pack('>Q', len(data)) + data
-
         # non ascii compression type in the CMPR chunk
-        cmpr = chunk(b'CMPR', b'\xff\xffDS')
-        prop = chunk(b'PROP', b'SND ' + cmpr)
+        cmpr = _chunk(b'CMPR', b'\xff\xffDS')
+        prop = _chunk(b'PROP', b'SND ' + cmpr)
         self.failUnlessRaises(
-            error, DSDIFF, BytesIO(chunk(b'FRM8', b'DSD ' + prop)))
+            error, DSDIFF, BytesIO(_chunk(b'FRM8', b'DSD ' + prop)))
+
+    def test_chunk_size_too_large(self):
+        # a chunk size that doesn't fit into an index sized integer
+        chnl = _chunk(b'CHNL', b'\x00\x02', size=2 ** 64 - 1)
+        prop = _chunk(b'PROP', b'SND ' + chnl)
+        self.failUnlessRaises(
+            error, DSDIFF, BytesIO(_chunk(b'FRM8', b'DSD ' + prop)))
 
     def test_pprint(self):
         self.failUnless(self.dff_1.pprint())
