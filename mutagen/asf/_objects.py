@@ -28,6 +28,18 @@ def _decode_string(data):
         raise ASFHeaderError("invalid string: %s" % e)
 
 
+def _get_attribute_type(value_type):
+    """Returns the attribute class for a value type read from a header object.
+
+    Raises ASFHeaderError in case the type is unknown.
+    """
+
+    try:
+        return ASFBaseAttribute._get_type(value_type)
+    except KeyError:
+        raise ASFHeaderError("unknown value type %r" % value_type)
+
+
 class BaseObject(object):
     """Base ASF object."""
 
@@ -253,7 +265,7 @@ class ExtendedContentDescriptionObject(BaseObject):
             pos += 4
             value = data[pos:pos + value_length]
             pos += value_length
-            attr = ASFBaseAttribute._get_type(value_type)(data=value)
+            attr = _get_attribute_type(value_type)(data=value)
             asf._tags.setdefault(self.GUID, []).append((name, attr))
 
     def render(self, asf):
@@ -438,7 +450,7 @@ class MetadataObject(BaseObject):
             args = {'data': value, 'stream': stream}
             if value_type == 2:
                 args['dword'] = False
-            attr = ASFBaseAttribute._get_type(value_type)(**args)
+            attr = _get_attribute_type(value_type)(**args)
             asf._tags.setdefault(self.GUID, []).append((name, attr))
 
     def render(self, asf):
@@ -470,7 +482,7 @@ class MetadataLibraryObject(BaseObject):
             args = {'data': value, 'language': language, 'stream': stream}
             if value_type == 2:
                 args['dword'] = False
-            attr = ASFBaseAttribute._get_type(value_type)(**args)
+            attr = _get_attribute_type(value_type)(**args)
             asf._tags.setdefault(self.GUID, []).append((name, attr))
 
     def render(self, asf):
