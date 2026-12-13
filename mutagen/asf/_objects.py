@@ -16,6 +16,30 @@ from ._util import guid2bytes, bytes2guid, CODECS, ASFError, ASFHeaderError
 from ._attrs import ASFBaseAttribute, ASFUnicodeAttribute
 
 
+def _decode_string(data):
+    """Decodes a NUL terminated UTF-16-LE string from a header object.
+
+    Raises ASFHeaderError in case the data is not valid UTF-16-LE.
+    """
+
+    try:
+        return data.decode("utf-16-le").strip(u"\x00")
+    except UnicodeDecodeError as e:
+        raise ASFHeaderError("invalid string: %s" % e)
+
+
+def _get_attribute_type(value_type):
+    """Returns the attribute class for a value type read from a header object.
+
+    Raises ASFHeaderError in case the type is unknown.
+    """
+
+    try:
+        return ASFBaseAttribute._get_type(value_type)
+    except KeyError:
+        raise ASFHeaderError("unknown value type %r" % value_type)
+
+
 class BaseObject(object):
     """Base ASF object."""
 
@@ -198,7 +222,7 @@ class ContentDescriptionObject(BaseObject):
         for length in lengths:
             end = pos + length
             if length > 0:
-                texts.append(data[pos:end].decode("utf-16-le").strip(u"\x00"))
+                texts.append(_decode_string(data[pos:end]))
             else:
                 texts.append(None)
             pos = end
@@ -235,13 +259,13 @@ class ExtendedContentDescriptionObject(BaseObject):
             name_length, = struct.unpack("<H", data[pos:pos + 2])
             pos += 2
             name = data[pos:pos + name_length]
-            name = name.decode("utf-16-le").strip("\x00")
+            name = _decode_string(name)
             pos += name_length
             value_type, value_length = struct.unpack("<HH", data[pos:pos + 4])
             pos += 4
             value = data[pos:pos + value_length]
             pos += value_length
-            attr = ASFBaseAttribute._get_type(value_type)(data=value)
+            attr = _get_attribute_type(value_type)(data=value)
             asf._tags.setdefault(self.GUID, []).append((name, attr))
 
     def render(self, asf):
@@ -419,14 +443,14 @@ class MetadataObject(BaseObject):
              value_length) = struct.unpack("<HHHHI", data[pos:pos + 12])
             pos += 12
             name = data[pos:pos + name_length]
-            name = name.decode("utf-16-le").strip("\x00")
+            name = _decode_string(name)
             pos += name_length
             value = data[pos:pos + value_length]
             pos += value_length
             args = {'data': value, 'stream': stream}
             if value_type == 2:
                 args['dword'] = False
-            attr = ASFBaseAttribute._get_type(value_type)(**args)
+            attr = _get_attribute_type(value_type)(**args)
             asf._tags.setdefault(self.GUID, []).append((name, attr))
 
     def render(self, asf):
@@ -451,14 +475,14 @@ class MetadataLibraryObject(BaseObject):
              value_length) = struct.unpack("<HHHHI", data[pos:pos + 12])
             pos += 12
             name = data[pos:pos + name_length]
-            name = name.decode("utf-16-le").strip("\x00")
+            name = _decode_string(name)
             pos += name_length
             value = data[pos:pos + value_length]
             pos += value_length
             args = {'data': value, 'language': language, 'stream': stream}
             if value_type == 2:
                 args['dword'] = False
-            attr = ASFBaseAttribute._get_type(value_type)(**args)
+            attr = _get_attribute_type(value_type)(**args)
             asf._tags.setdefault(self.GUID, []).append((name, attr))
 
     def render(self, asf):
