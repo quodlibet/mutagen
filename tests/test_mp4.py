@@ -2,7 +2,9 @@
 import os
 import struct
 import subprocess
+import sys
 from io import BytesIO
+from tempfile import mkstemp
 
 import pytest
 
@@ -10,6 +12,7 @@ from tests import TestCase, DATA_DIR, get_temp_copy
 from mutagen.mp4 import (MP4, MP4Tags, MP4Info, delete, MP4Cover,
                          MP4MetadataError, MP4FreeForm, error, AtomDataType,
                          _item_sort_key, MP4StreamInfoError)
+from mutagen.mp4 import _atom
 from mutagen.mp4._atom import Atom, Atoms, AtomError
 from mutagen.mp4._util import parse_full_atom
 from mutagen.mp4._as_entry import AudioSampleEntry, ASEntryError
@@ -34,6 +37,92 @@ class TAtom(TestCase):
         fileobj = BytesIO(b"\x00\x00\x00\x01atom"
                           b"\x00\x00\x00\x00\x00\x00\x00\x08" + b"\x00" * 8)
         self.assertRaises(AtomError, Atom, fileobj)
+
+    def test_length_64bit_too_large(self):
+        # A largesize that no file object can seek past must not leak
+        # OverflowError/ValueError out of the parser.
+        for length in (1 << 63, 0xFFFFFFFFFFFFFFFF):
+            fileobj = BytesIO(struct.pack(">I4sQ", 1, b"free", length))
+            self.assertRaises(AtomError, Atom, fileobj)
+
+    def test_length_64bit_too_large_nested(self):
+        data = (struct.pack(">I4s", 32, b"moov") +
+                struct.pack(">I4s", 24, b"trak") +
+                struct.pack(">I4sQ", 1, b"free", 0xFFFFFFFFFFFFFFFF))
+        self.assertRaises(AtomError, Atoms, BytesIO(data))
+
+    def test_length_64bit_too_large_mp4(self):
+        # Through the MP4 layer this must surface as an MP4 error, for
+        # in-memory and on-disk files alike.
+        data = struct.pack(">I4sQ", 1, b"free", 0xFFFFFFFFFFFFFFFF)
+        self.assertRaises(error, MP4, BytesIO(data))
+        fd, filename = mkstemp(suffix=".mp4")
+        try:
+            with os.fdopen(fd, "wb") as fileobj:
+                fileobj.write(data)
+            self.assertRaises(error, MP4, filename)
+        finally:
+            os.unlink(filename)
+
+    def test_length_64bit_beyond_eof(self):
+        # A largesize past the end of the data, but small enough to
+        # seek to, is tolerated.
+        fileobj = BytesIO(struct.pack(">I4sQ", 1, b"free", 1 << 40))
+        atom = Atom(fileobj)
+        self.failUnlessEqual(atom.length, 1 << 40)
+        self.failUnlessEqual(fileobj.tell(), 1 << 40)
+
+    def test_length_64bit_end_too_large(self):
+        # The length itself fits into a Py_ssize_t, but combined with
+        # the offset of the preceding atom it no longer does.
+        data = Atom.render(b"free", b"whee") + struct.pack(
+            ">I4sQ", 1, b"free", (1 << 63) - 1)
+        self.assertRaises(AtomError, Atoms, BytesIO(data))
+
+    def test_length_limit_is_64bit(self):
+        # The seek limit must stay the 64 bit file offset limit even
+        # on 32 bit Python, where sys.maxsize is only 2 GiB: a valid
+        # file larger than that must not be rejected there.
+        self.failUnlessEqual(_atom._MAX_SEEK_END, (1 << 63) - 1)
+
+    def test_length_limit_ignores_sys_maxsize(self):
+        # The limit must not be derived from sys.maxsize: simulate
+        # the 32 bit value and check that a length beyond it is
+        # still accepted, since file offsets stay 64 bit there.
+        # This fails on any platform if the guard ever goes back
+        # to comparing against sys.maxsize.
+        data = struct.pack(">I4sQ", 1, b"free", 1 << 40)
+        old_maxsize = sys.maxsize
+        sys.maxsize = (1 << 31) - 1
+        try:
+            atom = Atom(BytesIO(data))
+        finally:
+            sys.maxsize = old_maxsize
+        self.failUnlessEqual(atom.length, 1 << 40)
+
+    def test_length_seek_error_is_atom_error(self):
+        # A file object that cannot seek to the declared end (e.g.
+        # an in-memory file on 32 bit Python past 2 GiB) must surface
+        # AtomError, not the raw error of seek().
+        class SeekFailer(object):
+            def __init__(self, data, exc):
+                self._fileobj = BytesIO(data)
+                self._exc = exc
+
+            def tell(self):
+                return self._fileobj.tell()
+
+            def read(self, size=-1):
+                return self._fileobj.read(size)
+
+            def seek(self, offset, whence=0):
+                if whence == 0 and offset > (1 << 31):
+                    raise self._exc("cannot seek that far")
+                return self._fileobj.seek(offset, whence)
+
+        data = struct.pack(">I4sQ", 1, b"free", 1 << 40)
+        for exc in (OverflowError, ValueError):
+            self.assertRaises(AtomError, Atom, SeekFailer(data, exc))
 
     def test_length_less_than_8(self):
         fileobj = BytesIO(b"\x00\x00\x00\x02atom")
