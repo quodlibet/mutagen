@@ -6,9 +6,14 @@
 # (at your option) any later version.
 
 import struct
-import sys
 
 from mutagen._util import convert_error
+
+# The widest end offset a file object can be asked to seek to.
+# File offsets are 64 bit even on 32 bit builds, so this is a
+# constant: deriving it from sys.maxsize (2 GiB on 32 bit Python)
+# would reject valid files larger than 2 GiB there.
+_MAX_SEEK_END = (1 << 63) - 1
 
 # This is not an exhaustive list of container atoms, but just the
 # ones this module needs to peek inside.
@@ -69,13 +74,13 @@ class Atom(object):
                 "atom length can only be 0, 1 or 8 and higher")
 
         # Seeking to the end of the atom is how parsing continues, and
-        # file objects can only seek to offsets that fit in a C
-        # ssize_t/off_t. A length past that limit (only reachable
+        # file objects can only seek to offsets within the 64 bit
+        # file offset range. A length past that limit (only reachable
         # through the 64 bit form) makes seek() raise OverflowError or
         # ValueError instead, so reject it here. Lengths beyond the
         # end of the file, but within the limit, stay accepted, as
         # they are tolerated today.
-        if self.offset + self.length > sys.maxsize:
+        if self.offset + self.length > _MAX_SEEK_END:
             raise AtomError("atom length is too large")
 
         if self.name in _CONTAINERS:
@@ -84,7 +89,10 @@ class Atom(object):
             while fileobj.tell() < self.offset + self.length:
                 self.children.append(Atom(fileobj, level + 1))
         else:
-            fileobj.seek(self.offset + self.length, 0)
+            try:
+                fileobj.seek(self.offset + self.length, 0)
+            except (OverflowError, ValueError):
+                raise AtomError("atom length is too large")
 
     @property
     def datalength(self):

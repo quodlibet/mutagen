@@ -11,6 +11,7 @@ from tests import TestCase, DATA_DIR, get_temp_copy
 from mutagen.mp4 import (MP4, MP4Tags, MP4Info, delete, MP4Cover,
                          MP4MetadataError, MP4FreeForm, error, AtomDataType,
                          _item_sort_key, MP4StreamInfoError)
+from mutagen.mp4 import _atom
 from mutagen.mp4._atom import Atom, Atoms, AtomError
 from mutagen.mp4._util import parse_full_atom
 from mutagen.mp4._as_entry import AudioSampleEntry, ASEntryError
@@ -76,6 +77,36 @@ class TAtom(TestCase):
         data = Atom.render(b"free", b"whee") + struct.pack(
             ">I4sQ", 1, b"free", (1 << 63) - 1)
         self.assertRaises(AtomError, Atoms, BytesIO(data))
+
+    def test_length_limit_is_64bit(self):
+        # The seek limit must stay the 64 bit file offset limit even
+        # on 32 bit Python, where sys.maxsize is only 2 GiB: a valid
+        # file larger than that must not be rejected there.
+        self.failUnlessEqual(_atom._MAX_SEEK_END, (1 << 63) - 1)
+
+    def test_length_seek_error_is_atom_error(self):
+        # A file object that cannot seek to the declared end (e.g.
+        # an in-memory file on 32 bit Python past 2 GiB) must surface
+        # AtomError, not the raw error of seek().
+        class SeekFailer(object):
+            def __init__(self, data, exc):
+                self._fileobj = BytesIO(data)
+                self._exc = exc
+
+            def tell(self):
+                return self._fileobj.tell()
+
+            def read(self, size=-1):
+                return self._fileobj.read(size)
+
+            def seek(self, offset, whence=0):
+                if whence == 0 and offset > (1 << 31):
+                    raise self._exc("cannot seek that far")
+                return self._fileobj.seek(offset, whence)
+
+        data = struct.pack(">I4sQ", 1, b"free", 1 << 40)
+        for exc in (OverflowError, ValueError):
+            self.assertRaises(AtomError, Atom, SeekFailer(data, exc))
 
     def test_length_less_than_8(self):
         fileobj = BytesIO(b"\x00\x00\x00\x02atom")
