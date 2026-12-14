@@ -3,6 +3,7 @@ import os
 import struct
 import subprocess
 from io import BytesIO
+from tempfile import mkstemp
 
 import pytest
 
@@ -34,6 +35,47 @@ class TAtom(TestCase):
         fileobj = BytesIO(b"\x00\x00\x00\x01atom"
                           b"\x00\x00\x00\x00\x00\x00\x00\x08" + b"\x00" * 8)
         self.assertRaises(AtomError, Atom, fileobj)
+
+    def test_length_64bit_too_large(self):
+        # A largesize that no file object can seek past must not leak
+        # OverflowError/ValueError out of the parser.
+        for length in (1 << 63, 0xFFFFFFFFFFFFFFFF):
+            fileobj = BytesIO(struct.pack(">I4sQ", 1, b"free", length))
+            self.assertRaises(AtomError, Atom, fileobj)
+
+    def test_length_64bit_too_large_nested(self):
+        data = (struct.pack(">I4s", 32, b"moov") +
+                struct.pack(">I4s", 24, b"trak") +
+                struct.pack(">I4sQ", 1, b"free", 0xFFFFFFFFFFFFFFFF))
+        self.assertRaises(AtomError, Atoms, BytesIO(data))
+
+    def test_length_64bit_too_large_mp4(self):
+        # Through the MP4 layer this must surface as an MP4 error, for
+        # in-memory and on-disk files alike.
+        data = struct.pack(">I4sQ", 1, b"free", 0xFFFFFFFFFFFFFFFF)
+        self.assertRaises(error, MP4, BytesIO(data))
+        fd, filename = mkstemp(suffix=".mp4")
+        try:
+            with os.fdopen(fd, "wb") as fileobj:
+                fileobj.write(data)
+            self.assertRaises(error, MP4, filename)
+        finally:
+            os.unlink(filename)
+
+    def test_length_64bit_beyond_eof(self):
+        # A largesize past the end of the data, but small enough to
+        # seek to, is tolerated.
+        fileobj = BytesIO(struct.pack(">I4sQ", 1, b"free", 1 << 40))
+        atom = Atom(fileobj)
+        self.failUnlessEqual(atom.length, 1 << 40)
+        self.failUnlessEqual(fileobj.tell(), 1 << 40)
+
+    def test_length_64bit_end_too_large(self):
+        # The length itself fits into a Py_ssize_t, but combined with
+        # the offset of the preceding atom it no longer does.
+        data = Atom.render(b"free", b"whee") + struct.pack(
+            ">I4sQ", 1, b"free", (1 << 63) - 1)
+        self.assertRaises(AtomError, Atoms, BytesIO(data))
 
     def test_length_less_than_8(self):
         fileobj = BytesIO(b"\x00\x00\x00\x02atom")
