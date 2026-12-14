@@ -2,6 +2,7 @@
 import os
 import struct
 import subprocess
+import sys
 from io import BytesIO
 from tempfile import mkstemp
 
@@ -83,6 +84,21 @@ class TAtom(TestCase):
         # on 32 bit Python, where sys.maxsize is only 2 GiB: a valid
         # file larger than that must not be rejected there.
         self.failUnlessEqual(_atom._MAX_SEEK_END, (1 << 63) - 1)
+
+    def test_length_limit_ignores_sys_maxsize(self):
+        # The limit must not be derived from sys.maxsize: simulate
+        # the 32 bit value and check that a length beyond it is
+        # still accepted, since file offsets stay 64 bit there.
+        # This fails on any platform if the guard ever goes back
+        # to comparing against sys.maxsize.
+        data = struct.pack(">I4sQ", 1, b"free", 1 << 40)
+        old_maxsize = sys.maxsize
+        sys.maxsize = (1 << 31) - 1
+        try:
+            atom = Atom(BytesIO(data))
+        finally:
+            sys.maxsize = old_maxsize
+        self.failUnlessEqual(atom.length, 1 << 40)
 
     def test_length_seek_error_is_atom_error(self):
         # A file object that cannot seek to the declared end (e.g.
