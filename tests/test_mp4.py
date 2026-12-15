@@ -61,6 +61,12 @@ class TAtom(TestCase):
         data = BytesIO(struct.pack(">I4s", 0, b"whee"))
         self.assertRaises(AtomError, Atom, data, level=1)
 
+    def test_too_deeply_nested(self):
+        data = b""
+        for _ in range(40):
+            data = Atom.render(b"udta", data)
+        self.assertRaises(AtomError, Atom, BytesIO(data))
+
     def test_length_0(self):
         fileobj = BytesIO(b"\x00\x00\x00\x00atom" + 40 * b"\x00")
         atom = Atom(fileobj)
@@ -969,6 +975,14 @@ class TMP4ALAC(TestCase):
 
 
 class TMP4Misc(TestCase):
+
+    def test_deeply_nested_atoms(self):
+        # https://github.com/quodlibet/mutagen/issues/802
+        data = b""
+        for _ in range(500):
+            data = Atom.render(b"udta", data)
+        ftyp = Atom.render(b"ftyp", b"mp42" + b"\x00" * 4)
+        self.assertRaises(error, MP4, BytesIO(ftyp + data))
 
     def test_no_audio_tracks(self):
         data = Atom.render(b"moov", Atom.render(b"udta", b""))
