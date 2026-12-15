@@ -14,6 +14,10 @@ from mutagen._util import convert_error
 _CONTAINERS = [b"moov", b"udta", b"trak", b"mdia", b"meta", b"ilst",
                b"stbl", b"minf", b"moof", b"traf"]
 _SKIP_SIZE = {b"meta": 4}
+# Containers are parsed recursively, so the nesting depth has to be limited
+# to keep crafted files from exhausting the interpreter stack. Real files
+# nest a handful of levels at most.
+_MAX_DEPTH = 32
 
 
 class AtomError(Exception):
@@ -38,6 +42,9 @@ class Atom(object):
     @convert_error(IOError, AtomError)
     def __init__(self, fileobj, level=0):
         """May raise AtomError"""
+
+        if level > _MAX_DEPTH:
+            raise AtomError("atom nesting too deep")
 
         self.offset = fileobj.tell()
         try:
