@@ -10,9 +10,11 @@
 
 import sys
 import struct
+from typing import Type, Union
 
 from mutagen import StreamInfo, FileType
 
+from mutagen.easyid3 import EasyID3
 from mutagen.id3 import ID3
 from mutagen._riff import RiffFile
 from mutagen._iff import error as _IffError, InvalidChunk
@@ -24,7 +26,7 @@ from mutagen._util import (
     reraise,
 )
 
-__all__ = ["WAVE", "Open", "delete"]
+__all__ = ["WAVE", "EasyWAVE", "Open", "delete"]
 
 
 class error(_IffError):
@@ -157,6 +159,10 @@ def delete(filething):
         pass
 
 
+class _EasyWaveID3(EasyID3):
+    _ID3 = _WaveID3
+
+
 class WAVE(FileType):
     """WAVE(filething)
 
@@ -171,6 +177,7 @@ class WAVE(FileType):
         info (`WaveStreamInfo`)
     """
 
+    _tags: Type[Union[_WaveID3, _EasyWaveID3]] = _WaveID3
     _mimes = ["audio/wav", "audio/wave"]
 
     @staticmethod
@@ -184,7 +191,7 @@ class WAVE(FileType):
     def add_tags(self):
         """Add an empty ID3 tag to the file."""
         if self.tags is None:
-            self.tags = _WaveID3()
+            self.tags = self._tags()
         else:
             raise error("an ID3 tag already exists")
 
@@ -198,13 +205,21 @@ class WAVE(FileType):
         fileobj.seek(0, 0)
 
         try:
-            self.tags = _WaveID3(fileobj, **kwargs)
+            tags = self._tags()
+            tags.load(fileobj, **kwargs)
         except ID3NoHeaderError:
             self.tags = None
         except ID3Error as e:
             raise error(e)
         else:
-            self.tags.filename = self.filename
+            tags.filename = self.filename
+            self.tags = tags
+
+
+class EasyWAVE(WAVE):
+    """Like WAVE, but uses EasyID3 keys for tags."""
+
+    _tags = _EasyWaveID3
 
 
 Open = WAVE

@@ -165,8 +165,10 @@ class EasyID3(DictMixin, Metadata):
 
         cls.RegisterKey(key, getter, setter, deleter)
 
+    _ID3 = ID3
+
     def __init__(self, filename=None):
-        self.__id3 = ID3()
+        self.__id3 = self._ID3()
         if filename is not None:
             self.load(filename)
 

@@ -9,3 +9,5 @@ WAVE
 
 .. autoclass:: mutagen.wave.WaveStreamInfo()
     :members:
+
+.. autoclass:: mutagen.wave.EasyWAVE
