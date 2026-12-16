@@ -1,3 +1,10 @@
+Unreleased
+----------
+
+* WAVE: ``mutagen.File(path, easy=True)`` now exposes easy ID3 keys such as
+  ``artist``. To keep accessing raw frame keys such as ``TPE1``, omit
+  ``easy=True``. :bug:`632` :pr:`776`
+
 .. _release-1.48.1:
 
 1.48.1 - 2026-06-25
