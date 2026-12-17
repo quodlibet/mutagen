@@ -1,3 +1,13 @@
+.. _release-1.49.0:
+
+1.49.0 - ????-??-??
+-------------------
+
+* File objects are now always truthy, even with no tags (and for an unloaded
+  ``MP3()``): check ``file.tags is None`` instead of relying on ``if not file:``
+  :bug:`577` :pr:`798`
+
+
 .. _release-1.48.1:
 
 1.48.1 - 2026-06-25

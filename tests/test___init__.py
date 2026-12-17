@@ -18,7 +18,7 @@ from mutagen.oggspeex import OggSpeex
 from mutagen.oggtheora import OggTheora
 from mutagen.oggopus import OggOpus
 from mutagen.mp3 import MP3, EasyMP3
-from mutagen.id3 import ID3FileType
+from mutagen.id3 import ID3, ID3FileType
 from mutagen.apev2 import APEv2File
 from mutagen.flac import FLAC
 from mutagen.wavpack import WavPack
@@ -183,6 +183,13 @@ class TFileType(TestCase):
         self.vorbis["foobar"] = "quux"
         del self.vorbis["foobar"]
         self.failIf("quux" in self.vorbis)
+
+    def test_bool_tagless_file(self):
+        # empty.ogg has no tags, but the loaded FileType is still truthy
+        self.assertEqual(len(self.vorbis), 0)
+        self.assertTrue(bool(self.vorbis))
+        # an empty tag container stays falsy
+        self.assertFalse(bool(ID3()))
 
     def test_save_no_tags(self):
         self.assertTrue(self.mp3_notags.tags is None)
