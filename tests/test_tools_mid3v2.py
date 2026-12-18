@@ -160,6 +160,16 @@ class TMid3v2(_TTools):
         assert [frame.url for frame in frames] == [
             "http://a.example", "http://b.example"]
 
+    def test_woaf_single(self):
+        res, out = self.call(
+            "--WOAF", "http://a.example",
+            "--WOAF", "http://b.example",
+            self.filename)
+        self.failUnlessEqual((res, out), (0, ""))
+        f = ID3(self.filename)
+        frames = f.getall("WOAF")
+        assert [frame.url for frame in frames] == ["http://b.example"]
+
     def test_wxxx(self):
         res, out = self.call("--WXXX", "foobar", self.filename)
         self.failUnlessEqual((res, out), (0, ""))
