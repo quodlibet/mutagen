@@ -144,9 +144,31 @@ class TMid3v2(_TTools):
             self.filename)
         self.failUnlessEqual((res, out), (0, ""))
         f = ID3(self.filename)
-        frames = f.getall("WCOM")
-        assert len(frames) == 1
+        frames = sorted(f.getall("WCOM"), key=lambda frame: frame.url)
+        assert len(frames) == 2
         assert frames[0].url == "bar"
+        assert frames[1].url == "foo"
+
+    def test_woar_multiple(self):
+        res, out = self.call(
+            "--WOAR", "http://a.example",
+            "--WOAR", "http://b.example",
+            self.filename)
+        self.failUnlessEqual((res, out), (0, ""))
+        f = ID3(self.filename)
+        frames = sorted(f.getall("WOAR"), key=lambda frame: frame.url)
+        assert [frame.url for frame in frames] == [
+            "http://a.example", "http://b.example"]
+
+    def test_woaf_single(self):
+        res, out = self.call(
+            "--WOAF", "http://a.example",
+            "--WOAF", "http://b.example",
+            self.filename)
+        self.failUnlessEqual((res, out), (0, ""))
+        f = ID3(self.filename)
+        frames = f.getall("WOAF")
+        assert [frame.url for frame in frames] == ["http://b.example"]
 
     def test_wxxx(self):
         res, out = self.call("--WXXX", "foobar", self.filename)
