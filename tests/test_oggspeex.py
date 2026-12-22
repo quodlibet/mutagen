@@ -59,6 +59,15 @@ class TOggSpeex(TestCase, TOggFileTypeMixin):
         audio = self.Kind(self.filename)
         self.failUnlessEqual(audio.tags["foo"], ["bar"])
 
+    def test_comment_page_with_no_packets_raises_error(self):
+        with open(self.filename, "rb") as h:
+            page = OggPage(h)
+        empty = OggPage()
+        empty.serial = page.serial
+        empty.sequence = page.sequence + 1
+        data = page.write() + empty.write()
+        self.failUnlessRaises(error, self.Kind, BytesIO(data))
+
     def test_mime(self):
         self.failUnless("audio/x-speex" in self.audio.mime)
 
