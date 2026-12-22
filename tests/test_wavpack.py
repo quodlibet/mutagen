@@ -1,7 +1,9 @@
 
+import io
 import os
+import struct
 
-from mutagen.wavpack import WavPack, WavPackHeaderError
+from mutagen.wavpack import WavPack, WavPackHeaderError, WavPackInfo
 from tests import TestCase, DATA_DIR
 
 
@@ -15,6 +17,15 @@ class TWavPack(TestCase):
 
     def test_channels(self):
         self.failUnlessEqual(self.audio.info.channels, 2)
+        self.failUnless(type(self.audio.info.channels) is int)
+
+    def test_mono_channels(self):
+        flags = 4 | (9 << 23) | 1
+        header = struct.pack(
+            "<4sIHBBIIIII", b"wvpk", 24, 0x407, 0, 0, 44100, 0, 44100, flags, 0)
+        info = WavPackInfo(io.BytesIO(header))
+        self.failUnlessEqual(info.channels, 1)
+        self.failUnless(type(info.channels) is int)
 
     def test_sample_rate(self):
         self.failUnlessEqual(self.audio.info.sample_rate, 44100)
