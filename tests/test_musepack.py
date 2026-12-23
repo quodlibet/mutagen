@@ -79,6 +79,21 @@ class TMusepack(TestCase):
             MusepackInfo,
             BytesIO(b"MPCK" + b"\x00" * 100))
 
+    def test_negative_length(self):
+        # SV7 header with a frame count of zero
+        data = b"MP+\x07" + b"\x00" * 28
+        info = MusepackInfo(BytesIO(data))
+        self.assertEqual(info.length, 0.0)
+        self.assertEqual(info.bitrate, 0)
+
+        # SV8 header where the skipped samples exceed the sample count
+        data = (b"MPCKSH\x0e\x00\x00\x00\x00\x08d\x86\x8d \x00\x10"
+                b"RG\x0c\x01" + b"\x00" * 8 + b"AP\x02")
+        info = MusepackInfo(BytesIO(data))
+        self.assertEqual(info.samples, 0)
+        self.assertEqual(info.length, 0.0)
+        self.assertEqual(info.bitrate, 0)
+
     def test_pprint(self):
         self.sv8.pprint()
         self.sv7.pprint()
