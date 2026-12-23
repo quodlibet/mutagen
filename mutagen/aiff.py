@@ -155,6 +155,13 @@ class AIFFInfo(StreamInfo):
         info = struct.unpack('>hLh10s', data[:18])
         channels, frame_count, sample_size, sample_rate = info
 
+        # Both are signed in the COMM chunk, so a crafted file can
+        # otherwise report negative channels/bits and a negative bitrate.
+        if channels <= 0:
+            raise error("Invalid channel count")
+        if sample_size <= 0:
+            raise error("Invalid sample size")
+
         try:
             self.sample_rate = int(read_float(sample_rate))
         except OverflowError:
