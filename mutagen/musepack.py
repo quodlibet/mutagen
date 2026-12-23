@@ -182,7 +182,7 @@ class MusepackInfo(StreamInfo):
             raise MusepackHeaderError(
                 "SH packet: Invalid sample counts.")
 
-        self.samples = samples - samples_skip
+        self.samples = max(0, samples - samples_skip)
         remaining_size -= l1 + l2
 
         data = fileobj.read(remaining_size)
@@ -254,7 +254,8 @@ class MusepackInfo(StreamInfo):
             if self.version < 6:
                 frames -= 1
         self.channels = 2
-        self.length = float(frames * 1152 - 576) / self.sample_rate
+        self.length = max(0.0, float(frames * 1152 - 576) /
+                          self.sample_rate)
 
     def pprint(self):
         rg_data = []
