@@ -187,6 +187,26 @@ class TAIFFInfo(TestCase):
         fileobj = BytesIO(b"")
         self.failUnlessRaises(IffError, AIFFInfo, fileobj)
 
+    def test_invalid_comm_values(self):
+        import struct
+
+        def make_aiff(channels, sample_size):
+            # 48000 Hz as an 80-bit IEEE 754 extended float
+            rate = b'@\x0e\xbb\x80\x00\x00\x00\x00\x00\x00'
+            comm = struct.pack('>hLh10s', channels, 4800, sample_size, rate)
+            body = b'AIFF' + b'COMM' + struct.pack('>I', len(comm)) + comm
+            return BytesIO(b'FORM' + struct.pack('>I', len(body)) + body)
+
+        # Valid values still parse.
+        info = AIFFInfo(make_aiff(2, 16))
+        self.assertEqual(info.channels, 2)
+        self.assertEqual(info.bits_per_sample, 16)
+        self.assertEqual(info.bitrate, 2 * 16 * 48000)
+
+        for channels, sample_size in [(-2, 16), (0, 16), (2, -16), (2, 0)]:
+            with self.assertRaises(AIFFError):
+                AIFFInfo(make_aiff(channels, sample_size))
+
 
 class TAIFFFile(TestCase):
     has_tags = os.path.join(DATA_DIR, 'with-id3.aif')
