@@ -375,17 +375,30 @@ class HeaderExtensionObject(BaseObject):
 
     GUID = guid2bytes("5FBF03B5-A92E-11CF-8EE3-00C00C205365")
 
-    def parse(self, asf, data):
+    # Real files nest at most one level deep. Cap recursion so a crafted
+    # file with deeply nested header extensions raises ASFHeaderError
+    # instead of exhausting the Python stack (RecursionError).
+    _MAX_DEPTH = 32
+
+    def parse(self, asf, data, _depth=0):
+        if _depth > self._MAX_DEPTH:
+            raise ASFHeaderError("header extension nesting too deep")
         super(HeaderExtensionObject, self).parse(asf, data)
         datasize, = struct.unpack("<I", data[18:22])
+        if datasize > len(data) - 22:
+            raise ASFHeaderError("invalid size in header extension")
         datapos = 0
         while datapos < datasize:
             guid, size = struct.unpack(
                 "<16sQ", data[22 + datapos:22 + datapos + 24])
-            if size < 1:
+            if size < 24 or size > datasize - datapos:
                 raise ASFHeaderError("invalid size in header extension")
             obj = BaseObject._get_object(guid)
-            obj.parse(asf, data[22 + datapos + 24:22 + datapos + size])
+            child_data = data[22 + datapos + 24:22 + datapos + size]
+            if isinstance(obj, HeaderExtensionObject):
+                obj.parse(asf, child_data, _depth=_depth + 1)
+            else:
+                obj.parse(asf, child_data)
             self.objects.append(obj)
             datapos += size
 

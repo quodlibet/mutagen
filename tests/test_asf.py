@@ -1,5 +1,6 @@
 
 import os
+import struct
 import warnings
 from io import BytesIO
 
@@ -446,6 +447,32 @@ class TASFObjects(TestCase):
             b"\x00\x00\x00\x00\x07\x00\x00\x00\x01\x02")
         self.assertRaises(
             ASFHeaderError, HeaderObject.parse_full, asf, fileobj)
+
+    def _nested_header_extension(self, depth):
+        def extension(children=b""):
+            payload = b"\x00" * 18 + struct.pack("<I", len(children)) + children
+            return (HeaderExtensionObject.GUID +
+                    struct.pack("<Q", 24 + len(payload)) + payload)
+
+        obj = extension()
+        for i in range(depth - 1):
+            obj = extension(obj)
+        return (HeaderObject.GUID + struct.pack("<QL", 30 + len(obj), 1) +
+                b"\x01\x02" + obj)
+
+    def test_header_extension_nesting_too_deep(self):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            asf = ASF()
+        # Shallow nesting still parses.
+        header = HeaderObject.parse_full(
+            asf, BytesIO(self._nested_header_extension(2)))
+        self.assertEqual(len(header.objects), 1)
+        # Deeply nested extensions must raise ASFHeaderError, not
+        # RecursionError.
+        self.assertRaises(
+            ASFHeaderError, HeaderObject.parse_full, asf,
+            BytesIO(self._nested_header_extension(2000)))
 
 
 class TASFAttrDest(TestCase):
