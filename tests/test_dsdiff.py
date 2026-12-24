@@ -1,7 +1,9 @@
 
+import io
 import os
+import struct
 
-from mutagen.dsdiff import DSDIFF
+from mutagen.dsdiff import DSDIFF, DSDIFFInfo
 from mutagen._iff import error
 
 from tests import TestCase, DATA_DIR, get_temp_copy
@@ -42,6 +44,21 @@ class TDSDIFF(TestCase):
         self.failUnlessEqual(self.dff_1.info.bitrate, 2822400)
         self.failUnlessEqual(self.dff_2.info.bitrate, 11289600)
         self.failUnlessEqual(self.dff_dst.info.bitrate, 0)
+
+    def test_dst_frte_larger_than_parent_bitrate(self):
+        # FRTE declares far more data than the DST chunk contains; the
+        # bitrate must not go negative.
+        def chunk(cid, data, declared=None):
+            size = len(data) if declared is None else declared
+            return cid + struct.pack(">Q", size) + data
+
+        prop = b"SND " + chunk(b"FS  ", struct.pack(">L", 5644800)) \
+            + chunk(b"CHNL", struct.pack(">H", 2)) \
+            + chunk(b"CMPR", b"DST ")
+        frte = chunk(b"FRTE", struct.pack(">LH", 10, 75), declared=1000000)
+        body = b"DSD " + chunk(b"PROP", prop) + chunk(b"DST ", frte)
+        info = DSDIFFInfo(io.BytesIO(chunk(b"FRM8", body)))
+        self.assertEqual(info.bitrate, 0)
 
     def test_notdsf(self):
         self.failUnlessRaises(error, DSDIFF, os.path.join(
