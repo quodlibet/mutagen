@@ -188,7 +188,7 @@ class DSDIFFInfo(StreamInfo):
                 if frame_rate:
                     self.length = frame_count / frame_rate
 
-                if frame_count:
+                if frame_count and dst_frame_info.size <= dst_frame.data_size:
                     dst_data_size = dst_frame.data_size - dst_frame_info.size
                     avg_frame_size = dst_data_size / frame_count
                     self.bitrate = avg_frame_size * 8 * frame_rate
