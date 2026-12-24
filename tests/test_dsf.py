@@ -32,6 +32,26 @@ class TDSF(TestCase):
         self.failUnlessEqual(self.dsf_1.info.length, 0)
         self.failUnlessEqual(self.dsf_2.info.length, 0.01)
 
+    def test_zero_sampling_frequency(self):
+        import struct
+        from io import BytesIO
+
+        def make_dsf(frequency):
+            dsd = b"DSD " + struct.pack("<QQQ", 28, 92, 0)
+            fmt = b"fmt " + struct.pack(
+                "<QIIIIIIQII", 52, 1, 0, 2, 2, frequency, 1, 2822400,
+                4096, 0)
+            data = b"data" + struct.pack("<Q", 12)
+            return BytesIO(dsd + fmt + data)
+
+        # Valid values still parse.
+        self.assertEqual(DSF(make_dsf(2822400)).info.length, 1.0)
+
+        # A zero sampling frequency must not divide by zero.
+        dsf = DSF(make_dsf(0))
+        self.assertEqual(dsf.info.length, 0.0)
+        self.assertTrue(dsf.info.pprint())
+
     def test_sampling_frequency(self):
         self.failUnlessEqual(self.dsf_1.info.sample_rate, 2822400)
         self.failUnlessEqual(self.dsf_2.info.sample_rate, 5644800)

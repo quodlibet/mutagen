@@ -249,6 +249,8 @@ class DSFInfo(StreamInfo):
 
     @property
     def length(self):
+        if not self.sample_rate:
+            return 0.0
         return float(self.fmt_chunk.sample_count) / self.sample_rate
 
     @property
