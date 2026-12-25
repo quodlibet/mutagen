@@ -13,7 +13,6 @@ from mutagen._util import convert_error
 # ones this module needs to peek inside.
 _CONTAINERS = [b"moov", b"udta", b"trak", b"mdia", b"meta", b"ilst",
                b"stbl", b"minf", b"moof", b"traf"]
-_SKIP_SIZE = {b"meta": 4}
 
 
 class AtomError(Exception):
@@ -69,7 +68,16 @@ class Atom(object):
 
         if self.name in _CONTAINERS:
             self.children = []
-            fileobj.seek(_SKIP_SIZE.get(self.name, 0), 1)
+            if self.name == b"meta":
+                # ISO files start "meta" with 4 bytes of version/flags, while
+                # QuickTime and Android start it directly with "hdlr".
+                if self.datalength < 8:
+                    skip = self.datalength  # too small for any child
+                elif fileobj.read(8)[4:] == b"hdlr":
+                    skip = 0
+                else:
+                    skip = 4
+                fileobj.seek(self._dataoffset + skip, 0)
             while fileobj.tell() < self.offset + self.length:
                 self.children.append(Atom(fileobj, level + 1))
         else:
