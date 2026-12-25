@@ -125,6 +125,16 @@ class TAtoms(TestCase):
     def test_repr(self):
         repr(self.atoms)
 
+    def test_meta_without_version(self):
+        hdlr = Atom.render(b"hdlr", b"\x00" * 25)
+        trak = Atom.render(b"trak", b"")
+        for content, children in [
+                (hdlr, [b"hdlr"]), (hdlr[:6], []), (b"", [])]:
+            data = Atom.render(b"moov", Atom.render(b"meta", content) + trak)
+            moov = Atom(BytesIO(data))
+            self.assertEqual([c.name for c in moov.children], [b"meta", b"trak"])
+            self.assertEqual([c.name for c in moov.children[0].children], children)
+
 
 class TMP4Info(TestCase):
 
