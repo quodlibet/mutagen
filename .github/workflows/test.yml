@@ -61,10 +61,14 @@ jobs:
 
     - name: Install build tools
       run: pipx install uv build
-    - name: Select a compatible Hypothesis wheel for PyPy
+    - name: Fall back to a compatible Hypothesis wheel on PyPy
       if: matrix.python-version == 'pypy-3.11'
       run: |
-        # The universal lock can select a release with no wheel for this PyPy ABI.
+        # Keep the normal resolution when a wheel or source distribution is available.
+        if uv sync --dry-run; then
+          exit 0
+        fi
+        # The universal lock can select a release with no files for this PyPy ABI.
         hypothesis=$(uv pip compile --python python --group dev --only-binary hypothesis | grep '^hypothesis==')
         uv lock --upgrade-package "$hypothesis; python_version == '3.11'"
     - name: Install dependencies
