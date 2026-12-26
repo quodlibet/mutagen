@@ -54,6 +54,20 @@ class TWave(TestCase):
             os.path.join(DATA_DIR, "silence-2s-PCM-44100-16-ID3v23.wav")
         self.wav_pcm_2s_44100_16_ID3v23 = WAVE(fn_wav_pcm_2s_44100_16_id3v23)
 
+    def test_save_unknown_chunk_sizes(self):
+        # ffmpeg uses unknown sizes when writing WAVE to a pipe.
+        with open(self.fn_wav_pcm_2s_16000_08_notags, "rb") as source:
+            data = bytearray(source.read())
+        data[4:8] = b"\xff" * 4
+        start = data.index(b"data") + 4
+        data[start:start + 4] = b"\xff" * 4
+        stream = BytesIO(data)
+        audio = WAVE(stream)
+        audio.add_tags()
+        with self.assertRaises(mutagen.wave.error):
+            audio.save(stream)
+        self.assertEqual(stream.getvalue(), data)
+
     def test_channels(self):
         self.failUnlessEqual(self.wav_pcm_2s_16000_08_ID3v23.info.channels, 2)
         self.failUnlessEqual(self.wav_pcm_2s_44100_16_ID3v23.info.channels, 2)
