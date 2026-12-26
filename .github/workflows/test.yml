@@ -59,10 +59,16 @@ jobs:
         restore-keys: |
           ${{ runner.os }}-
 
-    - name: Install dependencies
+    - name: Install build tools
+      run: pipx install uv build
+    - name: Select a compatible Hypothesis wheel for PyPy
+      if: matrix.python-version == 'pypy-3.11'
       run: |
-        pipx install uv build
-        uv sync
+        # The universal lock can select a release with no wheel for this PyPy ABI.
+        hypothesis=$(uv pip compile --python python --group dev --only-binary hypothesis | grep '^hypothesis==')
+        uv lock --upgrade-package "$hypothesis; python_version == '3.11'"
+    - name: Install dependencies
+      run: uv sync
     - name: Run tests
       run: |
         uv run coverage run --branch -m pytest
