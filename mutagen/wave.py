@@ -124,6 +124,11 @@ class _WaveID3(ID3):
         fileobj = filething.fileobj
         wave_file = _WaveFile(fileobj)
 
+        # Piped WAVE streams can have an unknown size. Appending a chunk
+        # would overflow the RIFF size field after modifying the file.
+        if wave_file.root.data_size == 0xffffffff:
+            raise error("Cannot save tags with an unknown RIFF size")
+
         if u'id3' not in wave_file:
             wave_file.insert_chunk(u'id3')
 
