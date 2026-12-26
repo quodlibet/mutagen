@@ -34,6 +34,16 @@ class TOggVorbis(TestCase, TOggFileTypeMixin):
     def test_sample_rate(self):
         self.failUnlessEqual(44100, self.audio.info.sample_rate)
 
+    def test_negative_granule_position(self):
+        with open(self.filename, "rb") as stream:
+            page = OggPage.find_last(stream, self.audio.info.serial)
+            stream.seek(0)
+            data = stream.read()
+        page.position = -2
+        audio = OggVorbis(BytesIO(data[:-page.size] + page.write()))
+        self.assertEqual(audio.info.sample_rate, 44100)
+        self.assertEqual(audio.info.length, 0.0)
+
     def test_invalid_not_first(self):
         with open(self.filename, "rb") as h:
             page = OggPage(h)
