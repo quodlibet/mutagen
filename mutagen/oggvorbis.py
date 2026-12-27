@@ -55,9 +55,11 @@ class OggVorbisInfo(StreamInfo):
         """Raises ogg.error, IOError"""
 
         page = OggPage(fileobj)
-        if not page.packets:
-            raise OggVorbisHeaderError("page has not packets")
-        while not page.packets[0].startswith(b"\x01vorbis"):
+        while True:
+            if not page.packets:
+                raise OggVorbisHeaderError("page has not packets")
+            if page.packets[0].startswith(b"\x01vorbis"):
+                break
             page = OggPage(fileobj)
         if not page.first:
             raise OggVorbisHeaderError(

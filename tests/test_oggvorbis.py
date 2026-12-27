@@ -40,6 +40,15 @@ class TOggVorbis(TestCase, TOggFileTypeMixin):
         page.first = False
         self.failUnlessRaises(error, OggVorbisInfo, BytesIO(page.write()))
 
+    def test_invalid_empty_page_in_scan(self):
+        p1 = OggPage()
+        p1.first = True
+        p1.packets = [b"other"]
+        p2 = OggPage()
+        p2.sequence = 1
+        self.failUnlessRaises(
+            error, OggVorbisInfo, BytesIO(p1.write() + p2.write()))
+
     def test_avg_bitrate(self):
         with open(self.filename, "rb") as h:
             page = OggPage(h)
