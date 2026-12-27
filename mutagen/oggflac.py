@@ -80,7 +80,7 @@ class OggFLACStreamInfo(StreamInfo):
         page = OggPage.find_last(fileobj, self.serial, finishing=True)
         if page is None:
             raise OggFLACHeaderError
-        self.length = page.position / float(self.sample_rate)
+        self.length = max(0, page.position) / float(self.sample_rate)
 
     def pprint(self):
         return u"Ogg FLAC, %.2f seconds, %d Hz" % (

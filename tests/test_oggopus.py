@@ -21,6 +21,11 @@ class TOggOpus(TestCase, TOggFileTypeMixin):
     def test_length(self):
         self.failUnlessAlmostEqual(self.audio.info.length, 11.35, 2)
 
+    def test_position_before_pre_skip(self):
+        audio = self.Kind(self.with_final_position(1))
+        self.assertEqual(audio.info.length, 0.0)
+        self.assertEqual(audio.info.bitrate, 0)
+
     def test_misc(self):
         self.failUnlessEqual(self.audio.info.channels, 1)
         self.failUnless(self.audio.tags.vendor.startswith("libopus"))

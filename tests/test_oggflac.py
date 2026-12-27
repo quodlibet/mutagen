@@ -26,6 +26,16 @@ class TOggFLAC(TestCase, TOggFileTypeMixin):
             self.audio.tags.vendor.startswith("reference libFLAC"))
         self.failUnlessRaises(KeyError, self.audio.tags.__getitem__, "vendor")
 
+    def test_negative_granule_position(self):
+        stream = self.with_final_position(-240000)
+        audio = self.Kind(stream)
+        self.assertEqual(audio.info.length, self.audio.info.length)
+
+        # Only use the final position when STREAMINFO lacks a sample count.
+        audio.info.length = 0
+        audio.info._post_tags(stream)
+        self.assertEqual(audio.info.length, 0.0)
+
     def test_streaminfo_bad_marker(self):
         with open(self.filename, "rb") as h:
             page = OggPage(h).write()
