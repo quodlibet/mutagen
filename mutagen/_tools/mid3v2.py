@@ -329,9 +329,23 @@ def write_files(edits, filenames, escape):
             id3.save(filename)
 
 
-def list_tags(filenames):
+def _rfc822_line(frame):
+    key, _, value = frame.pprint().partition("=")
+    if isinstance(frame, (mutagen.id3.TXXX, mutagen.id3.WXXX)):
+        value = "(%s): %s" % (frame.desc, frame)
+    elif isinstance(frame, mutagen.id3.COMM):
+        value = "(%s)[%s]: %s" % (frame.desc, frame.lang, frame)
+    elif isinstance(frame, mutagen.id3.POPM):
+        value = "%s, counter=%d rating=%d" % (
+            frame.email, getattr(frame, "count", 0), frame.rating)
+    elif isinstance(frame, mutagen.id3.TCON) and value in frame.GENRES:
+        value = "%s (%d)" % (value, frame.GENRES.index(value))
+    return "%s: %s" % (key, value)
+
+
+def list_tags(filenames, rfc822=False):
     for filename in filenames:
-        print("IDv2 tag info for", filename)
+        print("Filename:" if rfc822 else "IDv2 tag info for", filename)
         try:
             id3 = mutagen.id3.ID3(filename, translate=False)
         except mutagen.id3.ID3NoHeaderError:
@@ -340,7 +354,11 @@ def list_tags(filenames):
             print(str(err), file=sys.stderr)
             raise SystemExit(1)
         else:
-            print(id3.pprint())
+            if rfc822:
+                for line in sorted(_rfc822_line(f) for f in id3.values()):
+                    print(line)
+            else:
+                print(id3.pprint())
 
 
 def list_tags_raw(filenames):
@@ -381,6 +399,9 @@ def main(argv):
     parser.add_option(
         "-l", "--list", action="store_const", dest="action", const="list",
         help="Lists the tag(s) on the open(s)")
+    parser.add_option(
+        "-R", "--list-rfc822", action="store_const", dest="action",
+        const="list-rfc822", help="List tags in RFC 822 style")
     parser.add_option(
         "--list-raw", action="store_const", dest="action", const="list-raw",
         help="Lists the tag(s) on the open(s) in Python format")
@@ -466,6 +487,8 @@ def main(argv):
                 write_files(parser.edits, args, options.escape)
         elif options.action in [None, 'list']:
             list_tags(args)
+        elif options.action == "list-rfc822":
+            list_tags(args, rfc822=True)
         elif options.action == "list-raw":
             list_tags_raw(args)
         elif options.action == "convert":

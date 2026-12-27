@@ -55,6 +55,28 @@ class TMid3v2(_TTools):
             self.failUnlessEqual(res, 0)
             self.failUnless("TALB=" + album in out)
 
+    def test_list_rfc822(self):
+        tags = ID3()
+        tags.add(mutagen.id3.TIT2(text="A=B"))
+        tags.add(mutagen.id3.TXXX(desc="mix", text="a=b"))
+        tags.add(mutagen.id3.TCON(text="Tango"))
+        tags.add(mutagen.id3.COMM(desc="note", lang="eng", text="A note"))
+        tags.add(mutagen.id3.WXXX(desc="link", url="https://example.org"))
+        tags.add(mutagen.id3.POPM(email="Player", rating=255, count=0))
+        tags.save(self.filename)
+        for arg in ["-R", "--list-rfc822"]:
+            res, out = self.call(arg, self.filename)
+            self.assertEqual(res, 0)
+            self.assertEqual(out.splitlines(), [
+                "Filename: " + self.filename,
+                "COMM: (note)[eng]: A note",
+                "POPM: Player, counter=0 rating=255",
+                "TCON: Tango (113)",
+                "TIT2: A=B",
+                "TXXX: (mix): a=b",
+                "WXXX: (link): https://example.org",
+            ])
+
     def test_list_raw(self):
         f = ID3(self.filename)
         res, out = self.call("--list-raw", self.filename)
