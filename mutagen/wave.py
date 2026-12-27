@@ -123,21 +123,39 @@ class _WaveID3(ID3):
 
         fileobj = filething.fileobj
         wave_file = _WaveFile(fileobj)
+        root = wave_file.root
 
-        if u'id3' not in wave_file:
-            wave_file.insert_chunk(u'id3')
+        # Piped WAVE streams can have an unknown size.
+        if root.data_size == 0xffffffff:
+            raise error("Cannot save tags with an unknown RIFF size")
 
-        chunk = wave_file[u'id3']
+        if u'id3' in wave_file:
+            chunk = wave_file[u'id3']
+            start, available = chunk.data_offset, chunk.data_size
+        else:
+            chunk = None
+            # Compute the trailing size before inserting the chunk header.
+            start = root.data_offset + root._get_actual_data_size()
+            available = 0
 
         try:
             data = self._prepare_data(
-                fileobj, chunk.data_offset, chunk.data_size, v2_version,
-                v23_sep, padding)
+                fileobj, start, available, v2_version, v23_sep, padding)
         except ID3Error as e:
             reraise(error, e, sys.exc_info()[2])
 
-        chunk.resize(len(data))
-        chunk.write(data)
+        # Both insertion and resizing change the file before writing the
+        # RIFF size. Account for the chunk header and word alignment first.
+        size = root.HEADER_SIZE + len(data) + len(data) % 2
+        growth = size - (chunk.size if chunk is not None else 0)
+        if not 0 <= root.data_size + growth <= 0xffffffff:
+            raise error("RIFF size out of range after updating the ID3 chunk")
+
+        if chunk is None:
+            wave_file.insert_chunk(u'id3', data)
+        else:
+            chunk.resize(len(data))
+            chunk.write(data)
 
     def delete(self, filething):
         """Completely removes the ID3 chunk from the RIFF/WAVE file"""
