@@ -75,7 +75,7 @@ class OggOpusInfo(StreamInfo):
         page = OggPage.find_last(fileobj, self.serial, finishing=True)
         if page is None:
             raise OggOpusHeaderError
-        self.length = (page.position - self.__pre_skip) / float(48000)
+        self.length = max(0, page.position - self.__pre_skip) / float(48000)
 
         if self.length:
             self.bitrate = round(audio_size * 8 / self.length)

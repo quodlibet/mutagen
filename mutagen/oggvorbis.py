@@ -92,7 +92,8 @@ class OggVorbisInfo(StreamInfo):
         page = OggPage.find_last(fileobj, self.serial, finishing=True)
         if page is None:
             raise OggVorbisHeaderError
-        self.length = page.position / float(self.sample_rate)
+        # A negative granule position cannot represent a PCM sample count.
+        self.length = max(0, page.position) / float(self.sample_rate)
 
     def pprint(self):
         return u"Ogg Vorbis, %.2f seconds, %d bps" % (

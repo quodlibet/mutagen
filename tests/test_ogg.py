@@ -603,6 +603,20 @@ class TOggFileTypeMixin(object):
     def test_length(self):
         self.failUnlessAlmostEqual(3.7, self.audio.info.length, 1)
 
+    def with_final_position(self, position):
+        with open(self.filename, "rb") as stream:
+            page = OggPage.find_last(stream, self.audio.info.serial)
+            stream.seek(0)
+            data = stream.read()
+        page.position = position
+        return BytesIO(data[:-page.size] + page.write())
+
+    def test_negative_granule_position(self):
+        for position in (-2, -240000):
+            with self.subTest(position=position):
+                audio = self.Kind(self.with_final_position(position))
+                self.assertEqual(audio.info.length, 0.0)
+
     def test_no_tags(self):
         self.failIf(self.audio.tags)
         self.failIf(self.audio.tags is None)

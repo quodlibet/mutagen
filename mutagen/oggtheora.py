@@ -74,7 +74,7 @@ class OggTheoraInfo(StreamInfo):
         page = OggPage.find_last(fileobj, self.serial, finishing=True)
         if page is None:
             raise OggTheoraHeaderError
-        position = page.position
+        position = max(0, page.position)
         mask = (1 << self.granule_shift) - 1
         frames = (position >> self.granule_shift) + (position & mask)
         assert self.fps

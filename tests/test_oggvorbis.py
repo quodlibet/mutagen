@@ -33,6 +33,8 @@ class TOggVorbis(TestCase, TOggFileTypeMixin):
 
     def test_sample_rate(self):
         self.failUnlessEqual(44100, self.audio.info.sample_rate)
+        audio = self.Kind(self.with_final_position(-2))
+        self.assertEqual(audio.info.sample_rate, 44100)
 
     def test_invalid_not_first(self):
         with open(self.filename, "rb") as h:
