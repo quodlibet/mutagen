@@ -68,6 +68,44 @@ class TWave(TestCase):
             audio.save(stream)
         self.assertEqual(stream.getvalue(), data)
 
+    def test_save_overflow_after_delete(self):
+        from mutagen.id3 import TIT2
+        with open(self.wav_pcm_2s_44100_16_ID3v23.filename, "rb") as source:
+            data = bytearray(source.read())
+        data[4:8] = b"\xff" * 4
+        stream = BytesIO(data)
+        WAVE(stream).delete(stream)
+        before = stream.getvalue()
+        self.assertNotEqual(before[4:8], data[4:8])
+        audio = WAVE(stream)
+        audio.add_tags()
+        audio["TIT2"] = TIT2(encoding=3, text="x")
+        with self.assertRaises(mutagen.wave.error):
+            audio.save(stream)
+        self.assertEqual(stream.getvalue(), before)
+
+    def test_save_near_riff_limit(self):
+        with open(self.fn_wav_pcm_2s_16000_08_notags, "rb") as source:
+            data = bytearray(source.read())
+        # An empty ID3 tag plus its chunk header needs 18 bytes. One
+        # extra byte of ID3 padding requires another byte of RIFF padding.
+        data[4:8] = (0xffffffff - 19).to_bytes(4, "little")
+        stream = BytesIO(data)
+        audio = WAVE(stream)
+        audio.add_tags()
+        with self.assertRaises(mutagen.wave.error):
+            audio.save(stream, padding=lambda info: 1)
+        self.assertEqual(stream.getvalue(), data)
+
+        audio.save(stream, padding=lambda info: 0)
+        before = stream.getvalue()
+        self.assertEqual(before[4:8], b"\xfe\xff\xff\xff")
+        with self.assertRaises(mutagen.wave.error):
+            audio.save(stream, padding=lambda info: 2)
+        self.assertEqual(stream.getvalue(), before)
+        audio.save(stream, padding=lambda info: 0)
+        self.assertEqual(stream.getvalue(), before)
+
     def test_channels(self):
         self.failUnlessEqual(self.wav_pcm_2s_16000_08_ID3v23.info.channels, 2)
         self.failUnlessEqual(self.wav_pcm_2s_44100_16_ID3v23.info.channels, 2)
