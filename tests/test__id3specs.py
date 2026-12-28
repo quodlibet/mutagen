@@ -363,3 +363,44 @@ class TLatin1TextListSpec(TestCase):
         self.assertRaises(TypeError, spec.validate, None, None)
         self.assertEqual(spec.validate(None, [u"foo"]), [u"foo"])
         self.assertEqual(spec.validate(None, []), [])
+
+
+class TMultiSpecEncodedText(TestCase):
+
+    def test_large_multi_value_frames(self):
+        from mutagen.id3._specs import MultiSpec, EncodedTextSpec, Encoding
+
+        spec = MultiSpec("text", EncodedTextSpec("text"))
+        v24 = ID3Header()
+        v24.version = (2, 4, 0)
+        v23 = ID3Header()
+        v23.version = (2, 3, 0)
+
+        frame_l1 = TIT3(encoding=Encoding.LATIN1)
+        vals, rem = spec.read(v24, frame_l1, b"a\x00" * 50000)
+        self.assertEqual(rem, b"")
+        self.assertEqual(len(vals), 50000)
+        self.assertEqual(vals[0], u"a")
+        self.assertEqual(vals[-1], u"a")
+
+        # ID3v2.3 ignores trailing zero padding
+        vals, rem = spec.read(v23, frame_l1, b"a\x00b\x00\x00\x00")
+        self.assertEqual((vals, rem), ([u"a", u"b"], b""))
+        vals, rem = spec.read(v23, frame_l1, b"\x00\x00\x00")
+        self.assertEqual((vals, rem), ([u""], b""))
+
+        # UTF-16 with per-value BOMs and fallback for missing BOM
+        frame_u16 = TIT3(encoding=Encoding.UTF16)
+        data_u16 = b"\xff\xfea\x00\x00\x00" * 10000
+        vals, rem = spec.read(v24, frame_u16, data_u16)
+        self.assertEqual(rem, b"")
+        self.assertEqual(len(vals), 10000)
+        self.assertEqual(vals[0], u"a")
+
+        vals, rem = spec.read(v23, frame_u16, b"a\x00\x00\x00\x00\x00")
+        self.assertEqual((vals, rem), ([u"a"], b""))
+
+        # UTF-16-BE
+        frame_u16be = TIT3(encoding=Encoding.UTF16BE)
+        vals, rem = spec.read(v24, frame_u16be, b"\x00a\x00\x00\x00b\x00\x00")
+        self.assertEqual((vals, rem), ([u"a", u"b"], b""))

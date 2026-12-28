@@ -944,6 +944,36 @@ def decode_terminated(data: bytes, encoding: str,
                 return res
         return data[:index].decode(encoding), data[index + 1:]
 
+    if encoding in ("utf-16", "utf-16-le", "utf-16-be"):
+        start = 0
+        decode_enc = encoding
+        if encoding == "utf-16":
+            if data.startswith(b"\xff\xfe"):
+                start = 2
+                decode_enc = "utf-16-le"
+            elif data.startswith(b"\xfe\xff"):
+                start = 2
+                decode_enc = "utf-16-be"
+            elif len(data) >= 2:
+                raise UnicodeDecodeError(
+                    "utf-16", data, 0, 2,
+                    "UTF-16 stream does not start with BOM")
+            elif len(data) == 1:
+                codec_info.incrementaldecoder().decode(data, True)
+            else:
+                if strict:
+                    raise ValueError("not null terminated")
+                return u"", b""
+        index = data.find(b"\x00\x00", start)
+        while index != -1 and ((index - start) & 1):
+            index = data.find(b"\x00\x00", index + 1)
+        if index == -1:
+            res = data[start:].decode(decode_enc), b""
+            if strict:
+                raise ValueError("not null terminated")
+            return res
+        return data[start:index].decode(decode_enc), data[index + 2:]
+
     # slow path
     decoder = codec_info.incrementaldecoder()
     r: List[str] = []

@@ -496,6 +496,71 @@ class MultiSpec(Spec):
         self.sep = kw.get('sep')
 
     def read(self, header, frame, data):
+        if (len(self.specs) == 1
+                and type(self.specs[0]) is EncodedTextSpec
+                and data):
+            encoding = frame.encoding
+            if encoding in (Encoding.LATIN1, Encoding.UTF8):
+                enc, _ = self.specs[0]._encodings[encoding]
+                try:
+                    text = data.decode(enc)
+                except ValueError as e:
+                    raise SpecError(e)
+                if header.version < header._V24:
+                    trimmed = text.rstrip(u"\x00")
+                    if not trimmed:
+                        return [u""], b""
+                    return trimmed.split(u"\x00"), b""
+                if text.endswith(u"\x00"):
+                    text = text[:-1]
+                return text.split(u"\x00"), b""
+
+            if encoding in (Encoding.UTF16, Encoding.UTF16BE):
+                values = []
+                n = len(data)
+                end_nonzero = len(data.rstrip(b"\x00"))
+                pos = 0
+                while pos < n:
+                    if encoding == Encoding.UTF16:
+                        bom = data[pos:pos + 2]
+                        if bom == b"\xff\xfe":
+                            enc = "utf-16-le"
+                            search_from = pos + 2
+                        elif bom == b"\xfe\xff":
+                            enc = "utf-16-be"
+                            search_from = pos + 2
+                        else:
+                            value, rem = self.specs[0].read(
+                                header, frame, data[pos:])
+                            values.append(value)
+                            pos = n - len(rem)
+                            continue
+                    else:
+                        enc = "utf-16-be"
+                        search_from = pos
+                    idx = data.find(b"\x00\x00", search_from)
+                    while idx != -1 and ((idx - search_from) & 1):
+                        idx = data.find(b"\x00\x00", idx + 1)
+                    if idx != -1:
+                        chunk = data[search_from:idx]
+                        next_pos = idx + 2
+                    else:
+                        chunk = data[search_from:]
+                        next_pos = n
+                    try:
+                        value = chunk.decode(enc)
+                    except ValueError:
+                        value, rem = self.specs[0].read(
+                            header, frame, data[pos:])
+                        values.append(value)
+                        pos = n - len(rem)
+                        continue
+                    values.append(value)
+                    pos = next_pos
+                    if header.version < header._V24 and pos >= end_nonzero:
+                        break
+                return values, b""
+
         values = []
         while data:
             record = []
