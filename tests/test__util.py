@@ -839,6 +839,47 @@ class Tdecode_terminated(TestCase):
             UnicodeDecodeError, decode_terminated,
             truncated, "utf-8", strict=False)
 
+    def test_utf16_fast_path(self):
+        # Odd-aligned zero pairs must not terminate UTF-16 code units.
+        # U+0100 in UTF-16-LE is 0x00 0x01, followed by U+0001 (0x01 0x00)
+        # has no aligned 0x0000; U+0100 + U+0000 + U+0001 has 0x00 0x00 at
+        # offset 1 (unaligned) across U+0001 (0x01 0x00) + U+0000 (0x00 0x00).
+        data_le = b"\x01\x00\x00\x01\x00\x00tail"
+        self.assertEqual(
+            decode_terminated(data_le, "utf-16-le"), (u"\u0001\u0100", b"tail"))
+
+        data_be = b"\x00\x01\x01\x00\x00\x00tail"
+        self.assertEqual(
+            decode_terminated(data_be, "utf-16-be"), (u"\u0001\u0100", b"tail"))
+
+        data_bom = b"\xff\xfe\x01\x00\x00\x01\x00\x00tail"
+        self.assertEqual(
+            decode_terminated(data_bom, "utf-16"), (u"\u0001\u0100", b"tail"))
+
+        # Missing BOM in utf-16 must still raise UnicodeDecodeError
+        self.assertRaises(
+            UnicodeDecodeError, decode_terminated, b"a\x00\x00\x00", "utf-16")
+        self.assertRaises(
+            UnicodeDecodeError, decode_terminated, b"\x00\x00", "utf-16")
+        self.assertRaises(
+            UnicodeDecodeError, decode_terminated, b"\x00\xd8\xff\xdc", "utf-16")
+
+        # Unpaired surrogate before terminator
+        self.assertRaises(
+            UnicodeDecodeError, decode_terminated,
+            b"\xff\xfe\x00\xd8\x00\x00", "utf-16")
+
+        # Empty input
+        self.assertEqual(
+            decode_terminated(b"", "utf-16", strict=False), (u"", b""))
+        self.assertRaises(ValueError, decode_terminated, b"", "utf-16")
+
+        # Large UTF-16 payload
+        big = (u"a" * 100000).encode("utf-16") + b"\x00\x00rest"
+        text, rem = decode_terminated(big, "utf-16")
+        self.assertEqual(len(text), 100000)
+        self.assertEqual(rem, b"rest")
+
 
 class TBitReader(TestCase):
 
