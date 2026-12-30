@@ -1,5 +1,7 @@
 
+import io
 import os
+import struct
 
 from mutagen.smf import SMF, SMFError
 from tests import TestCase, DATA_DIR
@@ -16,6 +18,17 @@ class TSMF(TestCase):
     def test_not_my_file(self):
         self.failUnlessRaises(
             SMFError, SMF, os.path.join(DATA_DIR, "empty.ogg"))
+
+    def test_truncated_track_event(self):
+        def make(track):
+            return io.BytesIO(
+                b"MThd" + struct.pack(">I", 6) + struct.pack(">HHH", 0, 1, 480)
+                + b"MTrk" + struct.pack(">I", len(track)) + track
+            )
+
+        # delta time with no event, and a meta event with no meta type
+        for track in (b"\x00", b"\x00\xff"):
+            self.failUnlessRaises(SMFError, SMF, fileobj=make(track))
 
     def test_pprint(self):
         self.audio.pprint()
