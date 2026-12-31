@@ -117,6 +117,9 @@ def _read_midi_length(fileobj):
     if format_ > 1:
         raise SMFError("Not supported format %d" % format_)
 
+    if tickdiv == 0:
+        raise SMFError("Invalid division")
+
     if tickdiv >> 15:
         # fps = (-(tickdiv >> 8)) & 0xFF
         # subres = tickdiv & 0xFF
@@ -139,6 +142,9 @@ def _read_midi_length(fileobj):
         events += tempos
         events.sort()
         tracks.append(events)
+
+    if not tracks:
+        raise SMFError("No track chunks")
 
     # calculate the duration of each track
     durations = []

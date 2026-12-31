@@ -30,6 +30,25 @@ class TSMF(TestCase):
         for track in (b"\x00", b"\x00\xff"):
             self.failUnlessRaises(SMFError, SMF, fileobj=make(track))
 
+    def test_zero_division(self):
+        track = b"\x00\xff\x2f\x00"
+        fileobj = io.BytesIO(
+            b"MThd" + struct.pack(">I", 6) + struct.pack(">HHH", 0, 1, 0)
+            + b"MTrk" + struct.pack(">I", len(track)) + track
+        )
+        self.failUnlessRaises(SMFError, SMF, fileobj=fileobj)
+
+    def test_no_track_chunk(self):
+        # no MTrk chunk at all, and a non-MTrk chunk in its place
+        for ntracks, chunks in (
+                (0, b""),
+                (1, b"XXXX" + struct.pack(">I", 4) + b"abcd")):
+            fileobj = io.BytesIO(
+                b"MThd" + struct.pack(">I", 6)
+                + struct.pack(">HHH", 0, ntracks, 480) + chunks
+            )
+            self.failUnlessRaises(SMFError, SMF, fileobj=fileobj)
+
     def test_pprint(self):
         self.audio.pprint()
         self.audio.info.pprint()
