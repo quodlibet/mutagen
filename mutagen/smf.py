@@ -51,9 +51,13 @@ def _read_track(chunk):
     while off < len(chunk):
         delta, off = _var_int(chunk, off)
         deltasum += delta
+        if off >= len(chunk):
+            raise SMFError("truncated track event")
         event_type = chunk[off]
         off += 1
         if event_type == 0xFF:
+            if off >= len(chunk):
+                raise SMFError("truncated meta event")
             meta_type = chunk[off]
             off += 1
             num, off = _var_int(chunk, off)
@@ -113,6 +117,9 @@ def _read_midi_length(fileobj):
     if format_ > 1:
         raise SMFError("Not supported format %d" % format_)
 
+    if tickdiv == 0:
+        raise SMFError("Invalid division")
+
     if tickdiv >> 15:
         # fps = (-(tickdiv >> 8)) & 0xFF
         # subres = tickdiv & 0xFF
@@ -135,6 +142,9 @@ def _read_midi_length(fileobj):
         events += tempos
         events.sort()
         tracks.append(events)
+
+    if not tracks:
+        raise SMFError("No track chunks")
 
     # calculate the duration of each track
     durations = []
