@@ -77,11 +77,10 @@ class _BitPaddedMixin(object):
     @staticmethod
     def to_str(value: int, bits: int = 7, bigendian: bool = True,
                width: int = 4, minwidth: int = 4) -> bytes:
-                   if value < 0:
-                       raise ValueError("value must not be negative")
-            
-        mask = (1 << bits) - 1
+        if value < 0:
+            raise ValueError("value must not be negative")
 
+                mask = (1 << bits) - 1
         if width != -1:
             index = 0
             bytes_ = bytearray(width)
