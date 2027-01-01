@@ -821,12 +821,14 @@ class KeyEventSpec(Spec):
     def read(self, header, frame, data):
         events = []
         while len(data) >= 5:
-            events.append(struct.unpack(">bI", data[:5]))
+            events.append(struct.unpack(">BI", data[:5]))
             data = data[5:]
         return events, data
 
     def write(self, config, frame, value):
-        return b"".join(struct.pack(">bI", *event) for event in value)
+        # Older versions exposed event codes above 0x7f as negative values.
+        return b"".join(struct.pack(">bI" if code < 0 else ">BI", code, time)
+                        for code, time in value)
 
     def validate(self, frame, value):
         return list(value)

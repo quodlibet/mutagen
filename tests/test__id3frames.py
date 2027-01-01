@@ -548,6 +548,19 @@ class TPCST(TestCase):
 
 class TETCO(TestCase):
 
+    def test_read_end_events(self):
+        data = b'\x02\xfd\x00\x00\x00\x64\xfe\x00\x00\x00\xc8'
+        frame = ETCO._fromData(_24, 0, data)
+        self.assertEqual(frame.events, [(0xfd, 100), (0xfe, 200)])
+
+    def test_write_end_event(self):
+        frame = ETCO(format=2, events=[(0xfe, 200)])
+        self.assertEqual(frame._writeData(), b'\x02\xfe\x00\x00\x00\xc8')
+
+    def test_write_legacy_signed_event(self):
+        frame = ETCO(format=2, events=[(-2, 200)])
+        self.assertEqual(frame._writeData(), b'\x02\xfe\x00\x00\x00\xc8')
+
     def test_default(self):
         frame = ETCO()
         self.assertEqual(frame.format, 1)
