@@ -1312,6 +1312,15 @@ class TID3Trailing(TestCase):
 
 class TID3Misc(TestCase):
 
+    def test_bitpaddedint_negative(self):
+        # Negative values used to loop forever in to_str() when width=-1
+        # (e.g. saving a PCNT/POPM frame with a negative count), because
+        # -1 >> bits stays -1.
+        self.assertRaises(ValueError, BitPaddedInt.to_str, -1)
+        self.assertRaises(
+            ValueError, BitPaddedInt.to_str, -1, bits=8, width=-1)
+        self.assertFalse(BitPaddedInt.has_valid_padding(-1))
+        
     def test_main(self):
         self.assertEqual(id3.Encoding.UTF8, 3)
         self.assertEqual(id3.ID3v1SaveOptions.UPDATE, 1)
